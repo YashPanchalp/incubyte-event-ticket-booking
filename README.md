@@ -66,11 +66,18 @@ npm test
   - `Event`: `eventCode` (trimmed, uppercased, unique), `name`, `venue`, `category` (`concert` | `conference` | `sports` | `theatre`), `dateTime`, `ticketPrice` (`>= 0`), `seatsAvailable` (non-negative whole number), timestamps, and query indexes (`{ category: 1, dateTime: 1 }`, `{ dateTime: 1 }`).
   - `Booking`: `user` (`ObjectId` ref `User`), `event` (`ObjectId` ref `Event`), `tickets` (positive whole number), `totalPrice` (`>= 0` price snapshot), `bookedAt`, `cancelledAt`, `status` (`confirmed` | `cancelled`, default `confirmed`), timestamps, and query indexes (`{ user: 1, bookedAt: -1 }`, `{ event: 1, status: 1 }`).
 
+## Authentication API (Phase 3)
+
+- `POST /api/auth/register` — Registers a `USER` account with Zod validation, normalized email, and `bcryptjs` password hashing (`409` on duplicate email).
+- `POST /api/auth/login` — Authenticates credentials and returns an `HS256` JWT plus safe user profile (`401` on invalid credentials).
+- `GET /api/auth/me` — Protected endpoint guarded by `authenticate` (`Bearer` JWT verification + MongoDB user lookup).
+- **Authorization Middleware (`backend/src/middleware/`):** `authenticate` and `authorizeRoles(...allowedRoles)` enforce database-backed `USER` and `ADMIN` access control.
+
 ## Development Progress
 
 - [x] Phase 1: Project foundation
 - [x] Phase 2: Database integration
-- [ ] Phase 3: Authentication and authorization
+- [x] Phase 3: Authentication and authorization
 - [ ] Phase 4: Event management
 - [ ] Phase 5: Ticket booking and cancellation
 - [ ] Phase 6: Frontend integration
