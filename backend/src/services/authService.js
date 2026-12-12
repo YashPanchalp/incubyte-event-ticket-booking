@@ -3,6 +3,9 @@ import jwt from "jsonwebtoken";
 
 import User from "../models/User.js";
 
+// Precomputed valid bcrypt hash used to equalize login timing when a user does not exist.
+const DUMMY_BCRYPT_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO9Y7vM9lQ7sC9e6Z0V5i8wR2xK4yP6aW";
+
 const registerUser = async ({ name, email, password }) => {
     const normalizedEmail = email.toLowerCase();
 
@@ -48,18 +51,13 @@ const loginUser = async ({ email, password }) => {
         email: email.toLowerCase()
     }).select("+password");
 
-    if (!user) {
-        const error = new Error("Invalid email or password");
-        error.statusCode = 401;
-        throw error;
-    }
-
+    const hashToCompare = user ? user.password : DUMMY_BCRYPT_HASH;
     const passwordMatches = await bcrypt.compare(
         password,
-        user.password
+        hashToCompare
     );
 
-    if (!passwordMatches) {
+    if (!user || !passwordMatches) {
         const error = new Error("Invalid email or password");
         error.statusCode = 401;
         throw error;
@@ -75,6 +73,7 @@ const loginUser = async ({ email, password }) => {
         },
         process.env.JWT_SECRET,
         {
+            algorithm: "HS256",
             expiresIn: process.env.JWT_EXPIRES_IN || "1d"
         }
     );

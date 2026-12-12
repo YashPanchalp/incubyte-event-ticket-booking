@@ -1,18 +1,33 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import User from "../models/User.js";
+
+const JWT_ERROR_NAMES = new Set([
+    "JsonWebTokenError",
+    "TokenExpiredError",
+    "NotBeforeError"
+]);
 
 const authenticate = async (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        if (!authHeader) {
             return res.status(401).json({
                 success: false,
                 message: "Authentication token required"
             });
         }
 
-        const token = authHeader.split(" ")[1];
+        const parts = authHeader.trim().split(" ");
+        if (parts.length !== 2 || parts[0] !== "Bearer" || !parts[1]) {
+            return res.status(401).json({
+                success: false,
+                message: "Authentication token required"
+            });
+        }
+
+        const token = parts[1];
 
         if (!process.env.JWT_SECRET) {
             throw new Error("JWT_SECRET is not configured");
@@ -20,8 +35,23 @@ const authenticate = async (req, res, next) => {
 
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET
+            process.env.JWT_SECRET,
+            {
+                algorithms: ["HS256"]
+            }
         );
+
+        if (
+            !decoded ||
+            typeof decoded !== "object" ||
+            typeof decoded.sub !== "string" ||
+            !mongoose.isValidObjectId(decoded.sub)
+        ) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid or expired authentication token"
+            });
+        }
 
         const user = await User.findById(decoded.sub);
 
@@ -36,10 +66,7 @@ const authenticate = async (req, res, next) => {
 
         next();
     } catch (error) {
-        if (
-            error.name === "JsonWebTokenError" ||
-            error.name === "TokenExpiredError"
-        ) {
+        if (JWT_ERROR_NAMES.has(error.name)) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid or expired authentication token"

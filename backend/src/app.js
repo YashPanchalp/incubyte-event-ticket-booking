@@ -5,7 +5,9 @@ import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+  origin: process.env.CORS_ORIGIN || "http://localhost:5173"
+}));
 app.use(express.json());
 
 app.get("/api/health", (req, res) => {
@@ -17,18 +19,31 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found"
+  });
+});
+
 // Central error handler
 app.use((err, req, res, next) => {
-  console.error(err);
+  const statusCode = err.statusCode || err.status || 500;
 
-  const statusCode = err.statusCode || 500;
+  if (statusCode >= 500) {
+    console.error(err);
+  }
+
+  const message =
+    statusCode === 500
+      ? "Internal server error"
+      : err.type === "entity.parse.failed"
+        ? "Invalid JSON payload"
+        : err.message;
 
   res.status(statusCode).json({
     success: false,
-    message:
-      statusCode === 500
-        ? "Internal server error"
-        : err.message
+    message
   });
 });
 
