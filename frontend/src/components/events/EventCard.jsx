@@ -1,118 +1,159 @@
-import Button from "../common/Button";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { CalendarDays, Star, Ticket } from "lucide-react";
+import {
+  CATEGORY_POSTER_PALETTES,
+  extractCityFromVenue,
+  formatEventPrice,
+  formatShortEventDate,
+  getCategoryLabel,
+  isPromotedEvent
+} from "../../utils/eventHelpers.js";
 
-const CATEGORY_GRADIENTS = {
-  concert: "from-[#2C314A] to-[#6B2D5C]",
-  conference: "from-[#1E293B] to-[#0F4C81]",
-  sports: "from-[#1B4332] to-[#2D6A4F]",
-  theatre: "from-[#4A1C24] to-[#8C2F39]"
-};
+function EventCard({ event, variant = "light", className = "" }) {
+  const [imageError, setImageError] = useState(false);
 
-const formatEventDate = (dateValue) => {
-  if (!dateValue) return "Date TBA";
-  const parsed = new Date(dateValue);
-  if (Number.isNaN(parsed.getTime())) return "Date TBA";
+  const eventId = event?._id || event?.id || event?.eventCode;
+  const posterUrl = event?.posterUrl || event?.imageUrl || event?.image;
+  const hasPosterImage = Boolean(posterUrl) && !imageError;
 
-  return parsed.toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-};
+  const isDark = variant === "dark";
+  const isSoldOut = event?.seatsAvailable === 0;
+  const promoted = isPromotedEvent(event);
 
-const formatPrice = (price) => {
-  if (price === 0) return "Free";
-  return `₹${Number(price).toLocaleString("en-IN")}`;
-};
+  const palette = CATEGORY_POSTER_PALETTES[event?.category] || {
+    bg: "#2C314A",
+    accent: "#E84D68",
+    tag: "LIVE EVENT"
+  };
 
-function EventCard({ event, onSelect, onBook, className = "" }) {
-  const {
-    eventCode,
-    name,
-    venue,
-    category,
-    dateTime,
-    ticketPrice,
-    seatsAvailable
-  } = event;
+  const hasRating =
+    event?.rating !== undefined &&
+    event?.rating !== null &&
+    !Number.isNaN(Number(event.rating));
 
-  const isSoldOut = seatsAvailable === 0;
-  const headerGradient =
-    CATEGORY_GRADIENTS[category] || "from-[var(--premiere)] to-slate-700";
+  const cityLabel = extractCityFromVenue(event?.venue || "");
 
   return (
-    <article
-      className={`flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs transition hover:-translate-y-0.5 hover:shadow-md ${className}`}
+    <Link
+      to={`/events/${eventId}`}
+      state={{ event }}
+      className={`group block focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:rounded-lg ${className}`}
     >
-      <div
-        onClick={() => onSelect?.(event)}
-        role={onSelect ? "button" : undefined}
-        tabIndex={onSelect ? 0 : undefined}
-        onKeyDown={(e) => {
-          if (onSelect && (e.key === "Enter" || e.key === " ")) {
-            e.preventDefault();
-            onSelect(event);
-          }
-        }}
-        className={`relative flex h-36 flex-col justify-between bg-gradient-to-br p-4 text-white ${headerGradient} ${
-          onSelect ? "cursor-pointer" : ""
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider backdrop-blur-xs">
-            {category}
-          </span>
-          <span className="rounded bg-black/30 px-2 py-0.5 font-mono text-[11px] text-white/90">
-            {eventCode}
-          </span>
+      <article className="flex h-full flex-col">
+        {/* Poster Container */}
+        <div
+          className="relative aspect-[2/3] w-full overflow-hidden rounded-lg shadow-xs transition duration-300 group-hover:-translate-y-0.5 group-hover:shadow-md"
+          style={{ backgroundColor: palette.bg }}
+        >
+          {hasPosterImage ? (
+            <img
+              src={posterUrl}
+              alt={event.name}
+              loading="lazy"
+              onError={() => setImageError(true)}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="flex h-full flex-col justify-between p-4 text-white">
+              <div className="flex items-start justify-between gap-2">
+                <span
+                  className="rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: palette.accent }}
+                >
+                  {palette.tag}
+                </span>
+              </div>
+
+              <div className="my-auto py-3">
+                <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-md bg-white/10 text-white">
+                  <Ticket className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <p className="line-clamp-3 text-base font-bold leading-snug tracking-tight text-white">
+                  {event.name}
+                </p>
+                <p className="mt-1.5 truncate text-[11px] font-medium text-white/75">
+                  {cityLabel}
+                </p>
+              </div>
+
+              <div className="pb-6 text-[10px] font-medium uppercase tracking-widest text-white/60">
+                {event.eventCode}
+              </div>
+            </div>
+          )}
+
+          {/* Top-right Promoted or Featured badge */}
+          {promoted ? (
+            <span className="absolute top-2 right-2 rounded-sm bg-[var(--primary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs">
+              Promoted
+            </span>
+          ) : null}
+
+          {/* Bottom dark metadata strip */}
+          <div className="absolute right-0 bottom-0 left-0 flex items-center justify-between gap-2 bg-[#111318]/90 px-2.5 py-1.5 text-xs font-medium text-white">
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <CalendarDays
+                className="h-3.5 w-3.5 shrink-0 text-white/80"
+                aria-hidden="true"
+              />
+              <span className="truncate">
+                {formatShortEventDate(event.dateTime)}
+              </span>
+            </span>
+
+            {hasRating ? (
+              <span className="inline-flex shrink-0 items-center gap-1 font-semibold">
+                <Star
+                  className="h-3.5 w-3.5 fill-[var(--primary)] text-[var(--primary)]"
+                  aria-hidden="true"
+                />
+                <span>{Number(event.rating).toFixed(1)}/10</span>
+              </span>
+            ) : isSoldOut ? (
+              <span className="shrink-0 rounded-sm bg-[var(--primary)] px-1.5 py-0.5 text-[10px] font-semibold uppercase">
+                Sold Out
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-white/90">
-            {formatEventDate(dateTime)}
-          </span>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-              isSoldOut
-                ? "bg-red-500/90 text-white"
-                : "bg-[var(--success)] text-white"
+        {/* Metadata below poster */}
+        <div className="pt-2.5">
+          <h3
+            className={`line-clamp-2 text-[15px] font-semibold leading-snug transition group-hover:text-[var(--primary)] ${
+              isDark ? "text-white" : "text-[var(--text-primary)]"
             }`}
           >
-            {isSoldOut ? "Sold Out" : `${seatsAvailable} seats`}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div>
-          <h3 className="line-clamp-2 text-base font-bold text-[var(--text-primary)]">
-            {name}
+            {event.name}
           </h3>
-          <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">
-            {venue}
-          </p>
-        </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
-          <div>
-            <p className="text-[11px] text-[var(--text-secondary)]">Price</p>
-            <p className="text-sm font-bold text-[var(--text-primary)]">
-              {formatPrice(ticketPrice)}
-            </p>
-          </div>
-
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={isSoldOut}
-            onClick={() => onBook?.(event)}
+          <p
+            className={`mt-1 truncate text-xs ${
+              isDark ? "text-white/75" : "text-[var(--text-secondary)]"
+            }`}
           >
-            {isSoldOut ? "Sold Out" : "Book Now"}
-          </Button>
+            {event.venue}
+          </p>
+
+          <div
+            className={`mt-1 flex items-center justify-between gap-2 text-xs ${
+              isDark ? "text-white/80" : "text-[var(--text-secondary)]"
+            }`}
+          >
+            <span className="truncate">{getCategoryLabel(event.category)}</span>
+            <span
+              className={`shrink-0 font-semibold ${
+                isDark ? "text-white" : "text-[var(--text-primary)]"
+              }`}
+            >
+              {formatEventPrice(event.ticketPrice)}
+              {event.ticketPrice > 0 ? " onwards" : ""}
+            </span>
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </Link>
   );
 }
 

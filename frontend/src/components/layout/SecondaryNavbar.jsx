@@ -5,6 +5,7 @@ function SecondaryNavbar() {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const currentCategory = params.get("category") || "all";
+  const currentQuery = (params.get("q") || "").toLowerCase();
 
   return (
     <nav
@@ -15,8 +16,21 @@ function SecondaryNavbar() {
         <div className="flex items-center gap-4 whitespace-nowrap md:gap-5">
           {SECONDARY_NAV_LEFT.map((item) => {
             const isSearchRoute = location.pathname === "/search";
-            const isActive =
-              isSearchRoute && currentCategory === item.category;
+            let isActive = false;
+
+            if (isSearchRoute) {
+              if (item.category === "comedy") {
+                isActive =
+                  currentCategory === "theatre" && currentQuery === "comedy";
+              } else if (item.category === "theatre") {
+                isActive =
+                  currentCategory === "theatre" && currentQuery !== "comedy";
+              } else if (item.category === "all") {
+                isActive = currentCategory === "all" && !currentQuery;
+              } else {
+                isActive = currentCategory === item.category;
+              }
+            }
 
             return (
               <Link

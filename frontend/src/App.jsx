@@ -1,7 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 import LocationProvider from "./context/LocationContext.jsx";
 import MainLayout from "./layouts/MainLayout.jsx";
-import HomePage from "./pages/HomePage.jsx";
+import Home from "./pages/Home.jsx";
 import SearchResultsPage from "./pages/SearchResultsPage.jsx";
 import EventDetailsPage from "./pages/EventDetailsPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
@@ -16,7 +16,7 @@ function App() {
     <LocationProvider>
       <Routes>
         <Route element={<MainLayout />}>
-          <Route index element={<HomePage />} />
+          <Route index element={<Home />} />
           <Route path="/search" element={<SearchResultsPage />} />
           <Route path="/events/:id" element={<EventDetailsPage />} />
           <Route path="/login" element={<LoginPage />} />
