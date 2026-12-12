@@ -44,7 +44,9 @@ describe("MongoDB Integration", () => {
     });
 
     afterAll(async () => {
-        await mongoose.disconnect();
+        if (mongoose.connection.readyState !== 0) {
+            await mongoose.disconnect();
+        }
     });
 
     it("should save and retrieve a user without exposing password by default", async () => {

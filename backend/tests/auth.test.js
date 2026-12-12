@@ -25,11 +25,15 @@ describe("Authentication API", () => {
     });
 
     afterAll(async () => {
-        await User.deleteMany({
-            email: { $regex: /^auth-test-/ }
-        });
+        if (mongoose.connection.readyState === 1) {
+            await User.deleteMany({
+                email: { $regex: /^auth-test-/ }
+            });
+        }
 
-        await mongoose.disconnect();
+        if (mongoose.connection.readyState !== 0) {
+            await mongoose.disconnect();
+        }
     });
 
     it("should register a new user", async () => {
@@ -133,5 +137,71 @@ describe("Authentication API", () => {
             });
 
         expect(response.status).toBe(401);
+    });
+    it("should return the logged-in user with a valid token", async () => {
+        const email = `auth-test-${Date.now()}@example.com`;
+
+        await request(app)
+            .post("/api/auth/register")
+            .send({
+                name: "Profile User",
+                email,
+                password: "SecurePass123"
+            });
+
+        const loginResponse = await request(app)
+            .post("/api/auth/login")
+            .send({
+                email,
+                password: "SecurePass123"
+            });
+
+        const token = loginResponse.body.data.token;
+
+        const response = await request(app)
+            .get("/api/auth/me")
+            .set("Authorization", `Bearer ${token}`);
+
+        expect(response.status).toBe(200);
+        expect(response.body.data.email).toBe(email);
+    });
+
+    it("should reject requests without a token", async () => {
+        const response = await request(app)
+            .get("/api/auth/me");
+
+        expect(response.status).toBe(401);
+    });
+
+    it("should reject an invalid token", async () => {
+        const response = await request(app)
+            .get("/api/auth/me")
+            .set("Authorization", "Bearer invalid-token");
+
+        expect(response.status).toBe(401);
+    });
+
+    it("should reject a normal user from admin-only routes", async () => {
+        const user = new User({
+            name: "Normal User",
+            email: `auth-test-${Date.now()}@example.com`,
+            password: "hashed-password",
+            role: "USER"
+        });
+
+        await user.save();
+
+        const jwt = await import("jsonwebtoken");
+
+        const token = jwt.default.sign(
+            { sub: user._id.toString() },
+            process.env.JWT_SECRET
+        );
+
+        const response = await request(app)
+            .get("/api/auth/admin-test")
+            .set("Authorization", `Bearer ${token}`);
+
+        expect(response.status).toBe(404);
     });
 });
