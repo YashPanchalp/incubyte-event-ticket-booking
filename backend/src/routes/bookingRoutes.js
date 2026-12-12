@@ -15,6 +15,7 @@ import {
     getAvailability,
     validateSelection,
     createReservation,
+    confirm,
     getMyBookings,
     getMyBookingsStep7,
     getById,
@@ -67,6 +68,12 @@ router.get(
     "/:id",
     validate(bookingIdParamSchema, "params"),
     getById
+);
+
+router.post(
+    "/:id/confirm",
+    validate(bookingIdParamSchema, "params"),
+    confirm
 );
 
 router.post(

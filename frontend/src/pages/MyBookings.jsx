@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CalendarDays, Clock, Download, MapPin, QrCode, Ticket } from "lucide-react";
 import Button from "../components/common/Button.jsx";
@@ -11,19 +11,48 @@ import {
   getMyBookings
 } from "../services/bookingService.js";
 import {
-  downloadTicketPdf,
-  extractPaymentError
-} from "../services/paymentService.js";
+  downloadTicketPdfWithJsPdf,
+  extractTicketError
+} from "../services/ticketService.js";
 import { formatEventPrice, formatShortEventDate } from "../utils/eventHelpers.js";
+
+const BOOKING_TABS = [
+  { id: "all", label: "All" },
+  { id: "upcoming", label: "Upcoming" },
+  { id: "past", label: "Past" },
+  { id: "cancelled", label: "Cancelled" }
+];
+
+const categorizeBooking = (booking, nowTimestamp) => {
+  if (
+    booking.status === "cancelled" ||
+    booking.bookingStatus === "CANCELLED" ||
+    booking.reservationState === "expired"
+  ) {
+    return "cancelled";
+  }
+
+  const eventDate = booking.event?.dateTime
+    ? new Date(booking.event.dateTime).getTime()
+    : null;
+
+  if (eventDate && !Number.isNaN(eventDate) && eventDate <= nowTimestamp) {
+    return "past";
+  }
+
+  return "upcoming";
+};
 
 function MyBookings() {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
   const [cancellingId, setCancellingId] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
   const [actionError, setActionError] = useState("");
+  const [renderTime] = useState(() => Date.now());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,6 +79,23 @@ function MyBookings() {
     return () => controller.abort();
   }, []);
 
+  const counts = useMemo(() => {
+    const bucketCounts = { all: bookings.length, upcoming: 0, past: 0, cancelled: 0 };
+    for (const item of bookings) {
+      bucketCounts[categorizeBooking(item, renderTime)] += 1;
+    }
+    return bucketCounts;
+  }, [bookings, renderTime]);
+
+  const filteredBookings = useMemo(() => {
+    if (activeTab === "all") {
+      return bookings;
+    }
+    return bookings.filter(
+      (item) => categorizeBooking(item, renderTime) === activeTab
+    );
+  }, [bookings, activeTab, renderTime]);
+
   const handleCancelBooking = async (bookingId) => {
     setActionError("");
     setCancellingId(bookingId);
@@ -61,6 +107,7 @@ function MyBookings() {
             ? {
                 ...item,
                 status: updated?.status || "cancelled",
+                bookingStatus: updated?.bookingStatus || "CANCELLED",
                 reservationState: updated?.reservationState || "cancelled"
               }
             : item
@@ -77,12 +124,12 @@ function MyBookings() {
     setActionError("");
     setDownloadingId(booking._id);
     try {
-      await downloadTicketPdf(
-        booking._id,
-        booking.ticketNumber || `ticket-${booking._id}`
-      );
+      await downloadTicketPdfWithJsPdf({
+        booking,
+        event: booking.event
+      });
     } catch (error) {
-      setActionError(extractPaymentError(error));
+      setActionError(extractTicketError(error));
     } finally {
       setDownloadingId(null);
     }
@@ -92,16 +139,38 @@ function MyBookings() {
     <section className="app-container py-8">
       <SectionHeading
         title="My Bookings"
-        subtitle="Your confirmed tickets, pending checkouts, and cancellations"
+        subtitle="Upcoming events, past shows, and cancelled passes"
         actionLabel="Explore Events"
         actionTo="/"
-        className="mb-6"
+        className="mb-5"
       />
+
+      {/* Upcoming / Past / Cancelled filter tabs */}
+      <div className="mb-6 flex flex-wrap gap-2">
+        {BOOKING_TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              aria-pressed={isActive}
+              className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                isActive
+                  ? "border-[#E84D68] bg-[#E84D68] text-white"
+                  : "border-[#DDDDDD] bg-[#FFFFFF] text-[#333333] hover:border-[#E84D68]"
+              }`}
+            >
+              {tab.label} ({counts[tab.id]})
+            </button>
+          );
+        })}
+      </div>
 
       {actionError ? (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-[var(--primary)]/30 bg-[var(--primary)]/10 px-4 py-2.5 text-xs font-medium text-[var(--primary-hover)]"
+          className="mb-4 rounded-md border border-[#E84D68]/30 bg-[#E84D68]/10 px-4 py-2.5 text-xs font-medium text-[#D93D59]"
         >
           {actionError}
         </div>
@@ -110,15 +179,15 @@ function MyBookings() {
       {loading ? (
         <Loader label="Loading your bookings..." />
       ) : errorMessage ? (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 text-center">
-          <p className="text-sm font-medium text-[var(--primary-hover)]">
-            {errorMessage}
-          </p>
+        <div className="rounded-lg border border-[#DDDDDD] bg-[#FFFFFF] p-6 text-center">
+          <p className="text-sm font-medium text-[#D93D59]">{errorMessage}</p>
         </div>
-      ) : bookings.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
-          <p className="text-sm font-medium text-[var(--text-primary)]">
-            You haven&apos;t booked any event passes yet.
+      ) : filteredBookings.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[#DDDDDD] bg-[#FFFFFF] p-10 text-center">
+          <p className="text-sm font-medium text-[#333333]">
+            {bookings.length === 0
+              ? "You haven't booked any event passes yet."
+              : `No ${activeTab} bookings found.`}
           </p>
           <div className="mt-4">
             <Link to="/">
@@ -130,48 +199,50 @@ function MyBookings() {
         </div>
       ) : (
         <div className="space-y-4">
-          {bookings.map((booking) => {
+          {filteredBookings.map((booking) => {
             const evt = booking.event || {};
-            const isConfirmed = booking.status === "confirmed";
+            const category = categorizeBooking(booking, renderTime);
+            const isActiveBooking = booking.status === "confirmed";
             const isPendingHold =
-              isConfirmed && booking.reservationState === "pending";
-            const isPaidTicket =
-              isConfirmed &&
-              booking.paymentStatus === "paid" &&
-              Boolean(booking.ticketNumber);
-            const isRefundPending = booking.paymentStatus === "refund_pending";
+              isActiveBooking && booking.reservationState === "pending";
+            const hasTicket =
+              isActiveBooking && Boolean(booking.ticketNumber);
 
             return (
               <article
                 key={booking._id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-xs"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
-                        isRefundPending
-                          ? "bg-amber-100 text-amber-800"
+                        category === "cancelled"
+                          ? "bg-[#F5F5F5] text-[#666666]"
                           : isPendingHold
                             ? "bg-amber-100 text-amber-800"
-                            : isConfirmed
-                              ? "bg-[var(--success)]/15 text-[var(--success)]"
-                              : "bg-[var(--navigation)] text-[var(--text-secondary)]"
+                            : category === "past"
+                              ? "bg-slate-100 text-slate-700"
+                              : "bg-[#159447]/15 text-[#159447]"
                       }`}
                     >
-                      {isRefundPending
-                        ? "Late Payment — Refund Pending"
-                        : isPendingHold
-                          ? "Pending Checkout"
-                          : booking.reservationState === "expired"
-                            ? "Expired"
-                            : booking.status}
+                      {booking.reservationState === "expired"
+                        ? "EXPIRED"
+                        : category === "cancelled"
+                          ? "CANCELLED"
+                          : isPendingHold
+                            ? "PENDING CONFIRMATION"
+                            : category === "past"
+                              ? "PAST EVENT"
+                              : booking.bookingStatus || "CONFIRMED"}
                     </span>
-                    {evt.eventCode ? (
-                      <span className="font-mono text-xs text-[var(--text-secondary)]">
-                        {evt.eventCode}
+
+                    {booking.paymentMethod === "MOCK" ? (
+                      <span className="rounded bg-[#F0F3F9] px-2 py-0.5 text-[10px] font-semibold text-[#666666]">
+                        {booking.paymentMethod} / {booking.paymentStatus}
                       </span>
                     ) : null}
+
                     {booking.ticketNumber ? (
                       <span className="rounded bg-[#2C314A] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
                         {booking.ticketNumber}
@@ -179,11 +250,11 @@ function MyBookings() {
                     ) : null}
                   </div>
 
-                  <h2 className="mt-2 text-base font-bold text-[var(--text-primary)]">
+                  <h2 className="mt-2 text-base font-bold text-[#333333]">
                     {evt.name || "Event Booking"}
                   </h2>
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-4 text-xs text-[#666666]">
                     {booking.showDate ? (
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
@@ -212,7 +283,7 @@ function MyBookings() {
                   </div>
 
                   {booking.selectedSeats?.length > 0 ? (
-                    <p className="mt-1.5 text-xs font-semibold text-[var(--primary)]">
+                    <p className="mt-1.5 text-xs font-semibold text-[#E84D68]">
                       Seats: {booking.selectedSeats.join(", ")}
                     </p>
                   ) : null}
@@ -220,21 +291,21 @@ function MyBookings() {
 
                 <div className="flex shrink-0 flex-wrap items-center gap-3">
                   <div className="text-right">
-                    <p className="inline-flex items-center justify-end gap-1 text-xs text-[var(--text-secondary)]">
+                    <p className="inline-flex items-center justify-end gap-1 text-xs text-[#666666]">
                       <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
                         {booking.tickets}{" "}
                         {booking.tickets === 1 ? "ticket" : "tickets"}
                       </span>
                     </p>
-                    <p className="text-base font-bold text-[var(--text-primary)]">
+                    <p className="text-base font-bold text-[#333333]">
                       {formatEventPrice(booking.totalPrice)}
                     </p>
                   </div>
 
-                  {isPaidTicket ? (
+                  {hasTicket ? (
                     <>
-                      <Link to={`/bookings/${booking._id}/confirmation`}>
+                      <Link to={`/bookings/${booking._id}/success`}>
                         <Button variant="primary" size="sm">
                           <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>QR Ticket</span>
@@ -252,22 +323,22 @@ function MyBookings() {
                     </>
                   ) : null}
 
-                  {isPendingHold && Number(booking.totalPrice) > 0 ? (
+                  {isPendingHold ? (
                     <RazorpayCheckout
                       booking={booking}
                       compact
-                      buttonLabel="Pay Now"
+                      buttonLabel="Confirm Booking"
                       size="sm"
-                      onSuccess={(verifiedResult) =>
-                        navigate(`/bookings/${booking._id}/confirmation`, {
-                          state: { verifiedResult }
+                      onSuccess={(confirmationResult) =>
+                        navigate(`/bookings/${booking._id}/success`, {
+                          state: { confirmationResult }
                         })
                       }
                       onFailure={({ reason }) => setActionError(reason)}
                     />
                   ) : null}
 
-                  {isConfirmed ? (
+                  {isActiveBooking && category === "upcoming" ? (
                     <Button
                       variant="outline"
                       size="sm"

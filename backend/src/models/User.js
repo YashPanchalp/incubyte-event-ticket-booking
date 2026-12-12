@@ -55,6 +55,12 @@ const userSchema = new mongoose.Schema(
             default: "USER"
         },
 
+        status: {
+            type: String,
+            enum: ["ACTIVE", "RESTRICTED"],
+            default: "ACTIVE"
+        },
+
         tokenVersion: {
             type: Number,
             default: 0,

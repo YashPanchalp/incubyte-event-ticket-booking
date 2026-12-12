@@ -13,9 +13,16 @@ import RegisterPage from "./pages/RegisterPage.jsx";
 import GoogleCallbackPage from "./pages/GoogleCallbackPage.jsx";
 import MyAccount from "./pages/MyAccount.jsx";
 import MyBookings from "./pages/MyBookings.jsx";
-import PaymentSuccessPage from "./pages/PaymentSuccessPage.jsx";
+import BookingSuccess from "./pages/booking/BookingSuccess.jsx";
 import PaymentFailurePage from "./pages/PaymentFailurePage.jsx";
-import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
+import AdminLayout from "./layouts/AdminLayout.jsx";
+import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
+import AdminEvents from "./pages/admin/AdminEvents.jsx";
+import CreateEvent from "./pages/admin/CreateEvent.jsx";
+import EditEvent from "./pages/admin/EditEvent.jsx";
+import AdminBookings from "./pages/admin/AdminBookings.jsx";
+import AdminUsers from "./pages/admin/AdminUsers.jsx";
+import AdminAnalytics from "./pages/admin/AdminAnalytics.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import PlaceholderPage from "./components/common/PlaceholderPage.jsx";
 
@@ -93,10 +100,18 @@ function App() {
               }
             />
             <Route
+              path="/bookings/:bookingId/success"
+              element={
+                <ProtectedRoute>
+                  <BookingSuccess />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/bookings/:bookingId/confirmation"
               element={
                 <ProtectedRoute>
-                  <PaymentSuccessPage />
+                  <BookingSuccess />
                 </ProtectedRoute>
               }
             />
@@ -105,14 +120,6 @@ function App() {
               element={
                 <ProtectedRoute>
                   <PaymentFailurePage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute requiredRole="ADMIN">
-                  <AdminDashboardPage />
                 </ProtectedRoute>
               }
             />
@@ -140,6 +147,22 @@ function App() {
               }
             />
             <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute requiredRole="ADMIN">
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<AdminDashboard />} />
+            <Route path="events" element={<AdminEvents />} />
+            <Route path="events/new" element={<CreateEvent />} />
+            <Route path="events/:eventId/edit" element={<EditEvent />} />
+            <Route path="bookings" element={<AdminBookings />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="analytics" element={<AdminAnalytics />} />
           </Route>
           <Route
             path="/events/:eventId/book"

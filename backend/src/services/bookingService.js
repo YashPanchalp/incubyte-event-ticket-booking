@@ -1,9 +1,11 @@
 import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Event from "../models/Event.js";
+import Ticket from "../models/Ticket.js";
 import calculateBookingPrice from "../utils/calculateBookingPrice.js";
 import createHttpError from "../utils/createHttpError.js";
 import runInTransaction from "../utils/transaction.js";
+import { generateTicketForBooking } from "./ticketService.js";
 
 const PENDING_HOLD_MINUTES = Number(process.env.BOOKING_HOLD_MINUTES || 10);
 const DEFAULT_SEAT_LAYOUT = {
@@ -347,6 +349,18 @@ const validateBookingSelection = async (payload) => {
         throw createHttpError(400, "Cannot book tickets for a past event");
     }
 
+    if (event.status === "draft" || event.status === "archived") {
+        throw createHttpError(400, "Event is not open for bookings");
+    }
+
+    const nowMs = Date.now();
+    if (event.salesStartDate && new Date(event.salesStartDate).getTime() > nowMs) {
+        throw createHttpError(400, "Ticket sales have not started yet");
+    }
+    if (event.salesEndDate && new Date(event.salesEndDate).getTime() < nowMs) {
+        throw createHttpError(400, "Ticket sales window has ended for this event");
+    }
+
     const shows = deriveShowConfig(event);
     assertShowDateAndTime(shows, showDate, showTime);
 
@@ -438,6 +452,18 @@ const createStep7Booking = async (userId, payload) => {
 
         if (new Date(event.dateTime) <= now) {
             throw createHttpError(400, "Cannot book tickets for a past event");
+        }
+
+        if (event.status === "draft" || event.status === "archived") {
+            throw createHttpError(400, "Event is not open for bookings");
+        }
+
+        if (event.salesStartDate && new Date(event.salesStartDate) > now) {
+            throw createHttpError(400, "Ticket sales have not started yet");
+        }
+
+        if (event.salesEndDate && new Date(event.salesEndDate) < now) {
+            throw createHttpError(400, "Ticket sales window has ended for this event");
         }
 
         const shows = deriveShowConfig(event);
@@ -711,6 +737,7 @@ const cancelBooking = async (bookingId, requester) => {
             { _id: bookingId, user: requesterId, status: "confirmed" },
             {
                 status: "cancelled",
+                ...(booking.bookingStatus ? { bookingStatus: "CANCELLED" } : {}),
                 ...(booking.reservationState ? { reservationState: "cancelled" } : {}),
                 cancelledAt: new Date()
             },
@@ -719,6 +746,14 @@ const cancelBooking = async (bookingId, requester) => {
 
         if (!cancelledBooking) {
             throw createHttpError(409, "Booking is already cancelled");
+        }
+
+        if (booking.ticketNumber) {
+            await Ticket.findOneAndUpdate(
+                { booking: booking._id },
+                { status: "CANCELLED" },
+                { session }
+            );
         }
 
         const hasCategoryRestore =
@@ -748,10 +783,149 @@ const cancelBooking = async (bookingId, requester) => {
     });
 };
 
+const confirmBookingWithMockPayment = async (bookingId, requester) => {
+    assertValidObjectId(bookingId, "booking");
+    const requesterId = extractUserId(requester);
+
+    const initialBooking = await Booking.findById(bookingId);
+    if (!initialBooking) {
+        throw createHttpError(404, "Booking not found");
+    }
+
+    if (initialBooking.user.toString() !== requesterId) {
+        throw createHttpError(
+            403,
+            "You do not have permission to confirm this booking"
+        );
+    }
+
+    await releaseExpiredReservations({ _id: initialBooking._id });
+
+    const txResult = await runInTransaction(async (session) => {
+        const now = new Date();
+        const booking = await Booking.findById(bookingId).session(session);
+        if (!booking) {
+            throw createHttpError(404, "Booking not found");
+        }
+
+        if (booking.user.toString() !== requesterId) {
+            throw createHttpError(
+                403,
+                "You do not have permission to confirm this booking"
+            );
+        }
+
+        if (
+            booking.status === "cancelled" ||
+            booking.reservationState === "expired"
+        ) {
+            return { expired: true };
+        }
+
+        if (
+            booking.bookingStatus === "CONFIRMED" ||
+            booking.paymentStatus === "SIMULATED" ||
+            booking.paymentStatus === "paid"
+        ) {
+            throw createHttpError(409, "Booking is already confirmed");
+        }
+
+        const event = await Event.findById(booking.event).session(session).lean();
+        if (!event) {
+            throw createHttpError(404, "Event not found");
+        }
+
+        if (new Date(event.dateTime) <= now) {
+            throw createHttpError(400, "Cannot confirm booking for a past event");
+        }
+
+        // Recalculate total strictly from database Event values
+        let recalculatedTotal = booking.totalPrice;
+        let recalculatedBreakdown = booking.priceBreakdown;
+
+        if (
+            Array.isArray(booking.ticketSelections) &&
+            booking.ticketSelections.length > 0
+        ) {
+            const categories = deriveTicketCategories(event);
+            const priceResult = calculateBookingPrice({
+                selections: booking.ticketSelections,
+                categories,
+                maxTicketsPerBooking: event.maxTicketsPerBooking || 10
+            });
+
+            recalculatedTotal = priceResult.total;
+            recalculatedBreakdown = {
+                subtotal: priceResult.subtotal,
+                convenienceFee: priceResult.convenienceFee,
+                taxAmount: priceResult.taxAmount,
+                total: priceResult.total
+            };
+        } else {
+            const unitPrice = Number(event.ticketPrice || 0);
+            const subtotal = Math.round(unitPrice * booking.tickets * 100) / 100;
+            const convenienceFee =
+                subtotal === 0 ? 0 : Math.round(subtotal * 5) / 100;
+            const taxAmount =
+                convenienceFee === 0
+                    ? 0
+                    : Math.round(convenienceFee * 18) / 100;
+            const total =
+                Math.round((subtotal + convenienceFee + taxAmount) * 100) / 100;
+
+            recalculatedTotal = subtotal;
+            recalculatedBreakdown = {
+                subtotal,
+                convenienceFee,
+                taxAmount,
+                total
+            };
+        }
+
+        booking.totalPrice = recalculatedTotal;
+        booking.priceBreakdown = recalculatedBreakdown;
+        booking.paymentMethod = "MOCK";
+        booking.paymentStatus = "SIMULATED";
+        booking.bookingStatus = "CONFIRMED";
+        booking.reservationState = "confirmed";
+        booking.expiresAt = null;
+        booking.confirmedAt = now;
+
+        const ticket = await generateTicketForBooking({
+            booking,
+            event,
+            session
+        });
+
+        const bookingObj = booking.toObject();
+        delete bookingObj.razorpayPaymentId;
+        delete bookingObj.razorpayOrderId;
+
+        return {
+            expired: false,
+            booking: bookingObj,
+            ticket
+        };
+    });
+
+    if (txResult.expired) {
+        throw createHttpError(
+            410,
+            "This booking reservation has expired or been cancelled"
+        );
+    }
+
+    return {
+        booking: txResult.booking,
+        ticket: txResult.ticket
+    };
+};
+
 export {
     bookTickets,
     createBooking,
     createStep7Booking,
+    confirmBookingWithMockPayment,
     getEventAvailability,
     validateBookingSelection,
     releaseExpiredReservations,

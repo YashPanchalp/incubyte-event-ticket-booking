@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import QRCode from "qrcode";
 import PDFDocument from "pdfkit";
+import Booking from "../models/Booking.js";
+import Ticket from "../models/Ticket.js";
+import createHttpError from "../utils/createHttpError.js";
 
 const generateTicketNumber = (date = new Date()) => {
     const year = date.getFullYear();
@@ -8,18 +11,29 @@ const generateTicketNumber = (date = new Date()) => {
     return `STG-${year}-${suffix}`;
 };
 
-const formatTicketResponse = (booking, event = null) => ({
+const formatBookingReference = (bookingId) =>
+    `BK-${bookingId.toString().slice(-8).toUpperCase()}`;
+
+const formatTicketResponse = (booking, event = null, ticketDoc = null) => ({
     bookingId: booking._id,
-    ticketNumber: booking.ticketNumber,
-    qrCodeData: booking.qrCodeData,
-    ticketIssuedAt: booking.ticketIssuedAt,
+    bookingReference:
+        ticketDoc?.bookingReference || formatBookingReference(booking._id),
+    ticketNumber: ticketDoc?.ticketNumber || booking.ticketNumber,
+    qrCode: ticketDoc?.qrCode || booking.qrCodeData,
+    qrCodeData: ticketDoc?.qrCode || booking.qrCodeData,
+    status: ticketDoc?.status || (booking.status === "cancelled" ? "CANCELLED" : "ACTIVE"),
+    issuedAt: ticketDoc?.issuedAt || booking.ticketIssuedAt,
+    ticketIssuedAt: ticketDoc?.issuedAt || booking.ticketIssuedAt,
+    checkedInAt: ticketDoc?.checkedInAt || null,
     showDate: booking.showDate,
     showTime: booking.showTime,
     tickets: booking.tickets,
     selectedSeats: booking.selectedSeats || [],
     ticketSelections: booking.ticketSelections || [],
     totalPrice: booking.totalPrice,
+    paymentMethod: booking.paymentMethod || "MOCK",
     paymentStatus: booking.paymentStatus,
+    bookingStatus: booking.bookingStatus || "CONFIRMED",
     event: event
         ? {
               _id: event._id,
@@ -33,15 +47,27 @@ const formatTicketResponse = (booking, event = null) => ({
 });
 
 const generateTicketForBooking = async ({ booking, event, session }) => {
-    if (booking.ticketNumber && booking.qrCodeData) {
-        return formatTicketResponse(booking, event);
+    const existingTicket = await Ticket.findOne({ booking: booking._id })
+        .session(session || null);
+
+    if (existingTicket) {
+        if (!booking.ticketNumber) {
+            booking.ticketNumber = existingTicket.ticketNumber;
+            booking.qrCodeData = existingTicket.qrCode;
+            booking.ticketPayload = existingTicket.qrPayload;
+            booking.ticketIssuedAt = existingTicket.issuedAt;
+            await booking.save(session ? { session } : undefined);
+        }
+        return formatTicketResponse(booking, event, existingTicket);
     }
 
     const issuedAt = new Date();
     const ticketNumber = generateTicketNumber(issuedAt);
+    const bookingReference = formatBookingReference(booking._id);
 
     const payloadObj = {
         ticketNumber,
+        bookingReference,
         bookingId: booking._id.toString(),
         eventId: booking.event.toString(),
         eventName: event?.name || "StagePass Event",
@@ -70,7 +96,109 @@ const generateTicketForBooking = async ({ booking, event, session }) => {
         await booking.save();
     }
 
-    return formatTicketResponse(booking, event);
+    const [createdTicket] = await Ticket.create(
+        [
+            {
+                ticketNumber,
+                booking: booking._id,
+                bookingReference,
+                user: booking.user,
+                event: booking.event,
+                qrCode: qrCodeData,
+                qrPayload: ticketPayload,
+                status: "ACTIVE",
+                issuedAt
+            }
+        ],
+        session ? { session } : undefined
+    );
+
+    return formatTicketResponse(booking, event, createdTicket);
+};
+
+const verifyTicketByNumber = async (rawTicketNumber) => {
+    const ticketNumber = (rawTicketNumber || "").trim().toUpperCase();
+    if (!ticketNumber) {
+        throw createHttpError(400, "Ticket number is required");
+    }
+
+    const ticket = await Ticket.findOne({ ticketNumber })
+        .populate("event", "eventCode name venue category dateTime")
+        .populate("user", "name email")
+        .lean();
+
+    if (!ticket) {
+        throw createHttpError(404, "Ticket not found");
+    }
+
+    const booking = await Booking.findById(ticket.booking).lean();
+    if (!booking || booking.status === "cancelled" || ticket.status === "CANCELLED") {
+        throw createHttpError(400, "Ticket has been cancelled and is not valid");
+    }
+
+    return {
+        valid: ticket.status === "ACTIVE",
+        ticketNumber: ticket.ticketNumber,
+        bookingReference: ticket.bookingReference,
+        status: ticket.status,
+        issuedAt: ticket.issuedAt,
+        checkedInAt: ticket.checkedInAt,
+        bookingId: booking._id,
+        bookingStatus: booking.bookingStatus || "CONFIRMED",
+        showDate: booking.showDate,
+        showTime: booking.showTime,
+        tickets: booking.tickets,
+        selectedSeats: booking.selectedSeats || [],
+        event: ticket.event,
+        attendee: ticket.user
+    };
+};
+
+const checkInTicketByNumber = async (rawTicketNumber, staffUser) => {
+    const ticketNumber = (rawTicketNumber || "").trim().toUpperCase();
+    if (!ticketNumber) {
+        throw createHttpError(400, "Ticket number is required");
+    }
+
+    const existing = await Ticket.findOne({ ticketNumber }).lean();
+    if (!existing) {
+        throw createHttpError(404, "Ticket not found");
+    }
+
+    const booking = await Booking.findById(existing.booking).lean();
+    if (!booking || booking.status === "cancelled" || existing.status === "CANCELLED") {
+        throw createHttpError(400, "Cancelled tickets cannot be checked in");
+    }
+
+    if (existing.status === "CHECKED_IN") {
+        throw createHttpError(409, "Ticket has already been checked in");
+    }
+
+    const updatedTicket = await Ticket.findOneAndUpdate(
+        { ticketNumber, status: "ACTIVE" },
+        {
+            status: "CHECKED_IN",
+            checkedInAt: new Date(),
+            checkedInBy: staffUser?._id || null
+        },
+        { returnDocument: "after" }
+    )
+        .populate("event", "eventCode name venue category dateTime")
+        .populate("user", "name email")
+        .lean();
+
+    if (!updatedTicket) {
+        throw createHttpError(409, "Ticket has already been checked in");
+    }
+
+    return {
+        ticketNumber: updatedTicket.ticketNumber,
+        bookingReference: updatedTicket.bookingReference,
+        status: updatedTicket.status,
+        checkedInAt: updatedTicket.checkedInAt,
+        event: updatedTicket.event,
+        attendee: updatedTicket.user
+    };
 };
 
 const buildTicketPdfBuffer = async ({ booking, event, user, payment }) => {
@@ -90,7 +218,6 @@ const buildTicketPdfBuffer = async ({ booking, event, user, payment }) => {
         doc.on("end", () => resolve(Buffer.concat(chunks)));
         doc.on("error", reject);
 
-        // Branded StagePass header bar
         doc.rect(0, 0, doc.page.width, 64).fill("#E84D68");
         doc
             .fillColor("#FFFFFF")
@@ -153,14 +280,14 @@ const buildTicketPdfBuffer = async ({ booking, event, user, payment }) => {
         doc.moveDown(0.3);
         doc
             .font("Helvetica-Bold")
-            .text(`Total Paid: INR ${Number(booking.totalPrice || 0).toFixed(2)}`);
+            .text(`Total Amount: INR ${Number(booking.totalPrice || 0).toFixed(2)}`);
 
         if (payment?.razorpayPaymentId) {
             doc
                 .font("Helvetica")
                 .fontSize(9)
                 .fillColor("#666666")
-                .text(`Payment Ref: ${payment.razorpayPaymentId}`);
+                .text(`Ref: ${payment.razorpayPaymentId}`);
         }
 
         doc.moveDown(0.8);
@@ -181,4 +308,11 @@ const buildTicketPdfBuffer = async ({ booking, event, user, payment }) => {
     });
 };
 
-export { formatTicketResponse, generateTicketForBooking, buildTicketPdfBuffer };
+export {
+    formatBookingReference,
+    formatTicketResponse,
+    generateTicketForBooking,
+    verifyTicketByNumber,
+    checkInTicketByNumber,
+    buildTicketPdfBuffer
+};

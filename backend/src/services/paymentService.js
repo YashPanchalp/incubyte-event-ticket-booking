@@ -1,11 +1,13 @@
-import crypto from "node:crypto";
 import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Event from "../models/Event.js";
 import Payment from "../models/Payment.js";
 import User from "../models/User.js";
 import razorpayService from "./razorpayService.js";
-import { releaseExpiredReservations } from "./bookingService.js";
+import {
+    confirmBookingWithMockPayment,
+    releaseExpiredReservations
+} from "./bookingService.js";
 import {
     generateTicketForBooking,
     formatTicketResponse,
@@ -553,10 +555,13 @@ const getTicketByBooking = async ({ bookingId, user }) => {
 
     assertBookingOwner(booking, user);
 
-    if (booking.paymentStatus !== "paid" || !booking.ticketNumber) {
+    if (
+        !["paid", "SIMULATED"].includes(booking.paymentStatus) ||
+        !booking.ticketNumber
+    ) {
         throw createHttpError(
             404,
-            "Digital ticket is only available after confirmed payment"
+            "Digital ticket is only available after confirmed booking"
         );
     }
 
@@ -576,10 +581,13 @@ const getTicketPdfByBooking = async ({ bookingId, user }) => {
 
     assertBookingOwner(booking, user);
 
-    if (booking.paymentStatus !== "paid" || !booking.ticketNumber) {
+    if (
+        !["paid", "SIMULATED"].includes(booking.paymentStatus) ||
+        !booking.ticketNumber
+    ) {
         throw createHttpError(
             404,
-            "PDF ticket is only available after confirmed payment"
+            "PDF ticket is only available after confirmed booking"
         );
     }
 
@@ -611,87 +619,35 @@ const completeDirectCheckout = async ({ bookingId, method, user }) => {
 
     assertBookingOwner(booking, user);
 
-    // Idempotent duplicate submit guard once already paid and ticketed
     if (
-        booking.paymentStatus === "paid" &&
+        ["paid", "SIMULATED"].includes(booking.paymentStatus) &&
         booking.reservationState === "confirmed" &&
         booking.ticketNumber
     ) {
-        const [event, payment] = await Promise.all([
-            Event.findById(booking.event).lean(),
-            Payment.findOne({ booking: booking._id, status: "captured" }).lean()
-        ]);
+        const event = await Event.findById(booking.event).lean();
         return {
             idempotent: true,
-            payment: sanitizePayment(payment),
+            payment: {
+                method: booking.paymentMethod || "MOCK",
+                status: booking.paymentStatus
+            },
             booking,
             ticket: formatTicketResponse(booking, event)
         };
     }
 
-    // Release expired hold if time ran out before user clicked Pay
-    await releaseExpiredReservations({ _id: booking._id });
-
-    const freshBooking = await Booking.findById(bookingId);
-    if (
-        !freshBooking ||
-        freshBooking.status === "cancelled" ||
-        freshBooking.reservationState === "expired"
-    ) {
-        throw createHttpError(
-            410,
-            "This booking reservation has expired or been cancelled"
-        );
-    }
-
-    const { amountInr, amountPaise, currency } =
-        computePayableFromBooking(freshBooking);
-
-    const txResult = await runInTransaction(async (session) => {
-        const orderSuffix = crypto.randomBytes(6).toString("hex");
-        const directOrderId = `order_direct_${orderSuffix}`;
-        const directPaymentId = `pay_direct_${orderSuffix}`;
-        const receipt = `rcpt_${freshBooking._id.toString().slice(-12)}_${Date.now().toString(36)}`;
-
-        const [paymentDoc] = await Payment.create(
-            [
-                {
-                    booking: freshBooking._id,
-                    user: freshBooking.user,
-                    razorpayOrderId: directOrderId,
-                    razorpayPaymentId: directPaymentId,
-                    amount: amountPaise,
-                    amountInr,
-                    currency,
-                    status: "created",
-                    method,
-                    receipt
-                }
-            ],
-            { session }
-        );
-
-        return confirmPaidBookingInTransaction({
-            session,
-            paymentDoc,
-            razorpayPaymentId: directPaymentId,
-            method,
-            capturedAt: new Date()
-        });
-    });
-
-    if (txResult.outcome === "late_expired") {
-        throw createHttpError(
-            409,
-            "Reservation expired before payment completion"
-        );
-    }
+    const { booking: confirmedBooking, ticket } =
+        await confirmBookingWithMockPayment(bookingId, user);
 
     return {
         idempotent: false,
-        payment: sanitizePayment(txResult.payment),
-        booking: txResult.booking,
-        ticket: txResult.ticket
+        payment: {
+            method: confirmedBooking.paymentMethod || "MOCK",
+            status: confirmedBooking.paymentStatus || "SIMULATED",
+            selectedMethod: method
+        },
+        booking: confirmedBooking,
+        ticket
     };
 };
 

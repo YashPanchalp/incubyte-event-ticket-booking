@@ -76,6 +76,13 @@ const authenticate = async (req, res, next) => {
             });
         }
 
+        if (user.status === "RESTRICTED") {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been restricted by an administrator"
+            });
+        }
+
         req.user = user;
 
         next();

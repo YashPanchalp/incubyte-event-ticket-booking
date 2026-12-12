@@ -89,31 +89,41 @@ npm test
 - `GET /api/bookings/:id` — Retrieve a single booking (enforces owner or `ADMIN` access).
 - `POST /api/bookings/:id/cancel` — Transactional cancellation restoring event seats once (`409` on double-cancel, `400` on past events, `403` for non-owners).
 
-## Step 7 Booking Workflow & Step 8 Razorpay Test Mode Payments
+## Step 7 Booking Workflow & Step 8 Simulated Confirmation, QR Tickets & Check-In
 
-### Additional Environment Variables (`backend/.env`)
-
-```env
-RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxx
-RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxxxxxxxxxx
-RAZORPAY_WEBHOOK_SECRET=xxxxxxxxxxxxxxxxxxxxxxxx
-```
-
-- **Test Mode Only:** `razorpayService` enforces `RAZORPAY_KEY_ID` starting with `rzp_test_` and rejects Live Mode keys (`rzp_live_*`). Secrets (`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) remain strictly server-side.
-- **Webhook Configuration:** Configure a Razorpay Test Mode webhook pointing to `POST <your-server>/api/payments/webhook` subscribed to `payment.authorized`, `payment.captured`, `payment.failed`, and `order.paid` using `RAZORPAY_WEBHOOK_SECRET`. Raw request body bytes are verified via `crypto.timingSafeEqual` on the `x-razorpay-signature` header.
-
-### Step 7 & Step 8 Endpoints
+### Endpoints
 
 - `GET /api/bookings/availability/:eventId` — Releases expired holds and returns show dates, times, ticket categories, seat layout, and reserved seats.
 - `POST /api/bookings/validate` — Validates show/category/seat selections and computes `subtotal`, `convenienceFee`, `taxAmount`, and `total` on the server.
 - `POST /api/bookings` — Creates a transactional pending reservation hold (`expiresAt`) and decrements inventory atomically.
-- `POST /api/payments/checkout` — Direct method checkout (`upi`, `card`, `netbanking`, `wallet`) that confirms the booking transactionally and generates a QR e-ticket without requiring external Razorpay gateway credentials.
-- `POST /api/payments/create-order` — Verifies ownership/active hold, converts DB total from INR to integer paise, creates a Razorpay Test Mode order, and returns `{ keyId, orderId, amount, currency }`.
-- `POST /api/payments/verify` — Verifies HMAC SHA256 signature (`timingSafeEqual`), fetches Razorpay payment status (`captured`), matches order/amount/currency, confirms booking in a MongoDB transaction, and issues QR e-ticket (`STG-...`).
-- `POST /api/payments/failure` — Persists failed payment attempts safely without premature inventory corruption.
-- `POST /api/payments/webhook` — Idempotent raw-body signature-verified handler for delayed/out-of-order Razorpay events and late-payment reconciliation.
-- `GET /api/payments/booking/:bookingId` — Returns booking, sanitized payment record, and ticket details.
-- `GET /api/payments/ticket/:bookingId` & `GET /api/payments/ticket/:bookingId/pdf` — Returns digital ticket QR payload and downloadable PDF ticket.
+- `POST /api/bookings/:id/confirm` — Authenticates owner, revalidates availability & DB totals inside a MongoDB transaction, prevents duplicate confirmations (`409`), sets `paymentMethod: "MOCK"`, `paymentStatus: "SIMULATED"`, `bookingStatus: "CONFIRMED"`, and creates a `Ticket` document (`ticketNumber`, `bookingReference`, `qrCode`, `status: "ACTIVE"`, `issuedAt`). No payment gateway or real charge is used.
+- `GET /api/bookings/my-bookings` — Returns upcoming, past, and cancelled bookings for the authenticated user.
+- `GET /api/tickets/verify/:ticketNumber` — Authenticated ticket verification endpoint checking active/checked-in/cancelled status.
+- `POST /api/tickets/check-in/:ticketNumber` — `ADMIN` / `ORGANIZER` gate check-in endpoint using atomic updates to prevent duplicate check-ins (`409`) and reject cancelled tickets (`400`).
+
+### Frontend Ticketing Features
+
+- **Booking Success (`frontend/src/pages/booking/BookingSuccess.jsx`):** Renders `BookingConfirmation`, `TicketCard`, and `TicketQRCode` (`qrcode`) for confirmed passes.
+- **Client-side PDF Ticket (`jsPDF`):** `downloadTicketPdfWithJsPdf` generates an A5 PDF ticket containing event details, ticket number, booking reference, embedded QR code, and booking status.
+
+## Step 9 Admin Dashboard, Management & Analytics
+
+### Secure Admin Seed
+
+Set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 8 chars), and optional `ADMIN_NAME` in `backend/.env`, then run:
+
+```bash
+cd backend
+npm run seed:admin
+```
+
+### Admin Endpoints (`authenticate` + `requireAdmin`)
+
+- `GET /api/admin/dashboard` — KPIs (`totalEvents`, `totalUsers`, `totalBookings`, `ticketsSold`, `simulatedBookingValue`), recent bookings, upcoming events, popular events, and analytics summary.
+- `GET /api/admin/events`, `POST /api/admin/events`, `PUT /api/admin/events/:id`, `DELETE /api/admin/events/:id` (`?archive=true`) — Admin CRUD with draft/published/archived lifecycle, poster upload/URL, sales windows, ticket categories, and price-snapshot preservation on existing bookings.
+- `GET /api/admin/bookings`, `POST /api/admin/bookings/:id/cancel` — Paginated booking search/filtering and transactional admin cancellation with inventory/ticket restoration.
+- `GET /api/admin/users`, `GET /api/admin/users/:id`, `PATCH /api/admin/users/:id/status` — User directory, booking history, and account restriction/reactivation (revokes active JWTs immediately when restricted).
+- `GET /api/admin/analytics/overview`, `/bookings`, `/events`, `/categories` — MongoDB aggregation analytics with Recharts visualizations (`isSimulatedValueOnly: true`).
 
 ## Development Progress
 
@@ -122,7 +132,7 @@ RAZORPAY_WEBHOOK_SECRET=xxxxxxxxxxxxxxxxxxxxxxxx
 - [x] Phase 3: Authentication and authorization
 - [x] Phase 4: Event management
 - [x] Phase 5: Ticket booking and cancellation
-- [x] Phase 6: Frontend discovery, Google OAuth, booking flow & Razorpay Test Mode payments
+- [x] Phase 6: Frontend discovery, Google OAuth, booking flow, simulated confirmation & QR/PDF tickets
 - [ ] Phase 7: Testing and quality
 - [ ] Phase 8: Final submission
 

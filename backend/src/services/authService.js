@@ -12,7 +12,8 @@ const formatUserDto = (user) => ({
     name: user.name,
     ...(user.email ? { email: user.email } : {}),
     ...(user.phone ? { phone: user.phone } : {}),
-    role: user.role
+    role: user.role,
+    status: user.status || "ACTIVE"
 });
 
 const registerUser = async ({ name, email, password }) => {
@@ -59,6 +60,13 @@ const loginUser = async ({ email, password }) => {
 
     if (!user || !passwordMatches) {
         throw createHttpError(401, "Invalid email or password");
+    }
+
+    if (user.status === "RESTRICTED") {
+        throw createHttpError(
+            403,
+            "Your account has been restricted by an administrator"
+        );
     }
 
     if (!process.env.JWT_SECRET) {

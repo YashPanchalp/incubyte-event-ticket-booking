@@ -1,6 +1,7 @@
 import {
     bookTickets,
     createStep7Booking,
+    confirmBookingWithMockPayment,
     getEventAvailability,
     validateBookingSelection,
     getUserBookings,
@@ -128,11 +129,29 @@ const cancel = async (req, res, next) => {
     }
 };
 
+const confirm = async (req, res, next) => {
+    try {
+        const result = await confirmBookingWithMockPayment(
+            req.params.id,
+            req.user
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Booking confirmed and ticket generated successfully",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export {
     book,
     getAvailability,
     validateSelection,
     createReservation,
+    confirm,
     getMyBookings,
     getMyBookingsStep7,
     getById,

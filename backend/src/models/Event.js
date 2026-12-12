@@ -78,6 +78,27 @@ const eventSchema = new mongoose.Schema(
             trim: true
         },
 
+        city: {
+            type: String,
+            trim: true
+        },
+
+        status: {
+            type: String,
+            enum: ["draft", "published", "archived"],
+            default: "published"
+        },
+
+        salesStartDate: {
+            type: Date,
+            default: null
+        },
+
+        salesEndDate: {
+            type: Date,
+            default: null
+        },
+
         category: {
             type: String,
             required: true,

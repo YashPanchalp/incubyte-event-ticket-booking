@@ -74,7 +74,10 @@ const createEvent = async (eventData) => {
 
 const getUpcomingEvents = async ({ page = 1, limit = 10 } = {}) => {
     const pagination = normalizePagination(page, limit);
-    const filter = { dateTime: { $gt: new Date() } };
+    const filter = {
+        dateTime: { $gt: new Date() },
+        status: { $nin: ["draft", "archived"] }
+    };
 
     const [events, total] = await Promise.all([
         Event.find(filter)
@@ -102,7 +105,10 @@ const searchEvents = async (filters = {}) => {
     } = filters;
 
     const pagination = normalizePagination(page, limit);
-    const query = { dateTime: { $gt: new Date() } };
+    const query = {
+        dateTime: { $gt: new Date() },
+        status: { $nin: ["draft", "archived"] }
+    };
 
     if (name) {
         query.name = {

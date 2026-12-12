@@ -564,10 +564,12 @@ describe("Razorpay Payment & Ticketing API (Step 8)", () => {
             .send({ bookingId: booking._id, method: "upi" });
 
         expect(payRes.status).toBe(200);
-        expect(payRes.body.data.payment.status).toBe("captured");
-        expect(payRes.body.data.payment.method).toBe("upi");
+        expect(payRes.body.data.payment.method).toBe("MOCK");
+        expect(payRes.body.data.payment.status).toBe("SIMULATED");
+        expect(payRes.body.data.booking.paymentMethod).toBe("MOCK");
+        expect(payRes.body.data.booking.paymentStatus).toBe("SIMULATED");
+        expect(payRes.body.data.booking.bookingStatus).toBe("CONFIRMED");
         expect(payRes.body.data.booking.reservationState).toBe("confirmed");
-        expect(payRes.body.data.booking.paymentStatus).toBe("paid");
         expect(payRes.body.data.ticket.ticketNumber).toMatch(/^STG-/);
         expect(payRes.body.data.ticket.qrCodeData).toMatch(/^data:image\/png;base64,/);
 

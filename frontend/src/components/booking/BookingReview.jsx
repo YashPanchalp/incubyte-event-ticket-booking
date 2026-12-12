@@ -33,8 +33,6 @@ function BookingReview({
         })
       : null;
 
-    const isPaidBooking = Number(createdBooking.totalPrice) > 0;
-
     return (
       <div className="mx-auto max-w-2xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xs sm:p-8">
         <div className="flex items-start gap-3.5 border-b border-[var(--border)] pb-5">
@@ -47,9 +45,7 @@ function BookingReview({
               Reservation Hold Created
             </span>
             <h2 className="mt-1.5 text-xl font-bold text-[var(--text-primary)]">
-              {isPaidBooking
-                ? "Seats Reserved — Complete Payment"
-                : "Free Pass Reserved"}
+              Reservation Ready — Confirm Booking
             </h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Booking ID:{" "}
@@ -86,14 +82,14 @@ function BookingReview({
 
           <div className="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-4 text-xs">
             <p className="font-semibold text-[var(--text-primary)]">
-              Total Payable ({createdBooking.tickets}{" "}
+              Booking Total ({createdBooking.tickets}{" "}
               {createdBooking.tickets === 1 ? "Ticket" : "Tickets"}):{" "}
               {formatEventPrice(createdBooking.totalPrice)}
             </p>
             <p className="mt-1 text-[var(--text-secondary)]">
-              {isPaidBooking
-                ? "Select a payment method below and click Pay to confirm your booking and generate your QR e-ticket."
-                : "Your complimentary reservation has been saved in My Bookings."}
+              Select a mock confirmation mode and click Confirm Booking to validate
+              availability in MongoDB and generate your QR e-ticket. No real money
+              is charged.
             </p>
           </div>
 
@@ -108,31 +104,21 @@ function BookingReview({
         </div>
 
         <div className="mt-6 space-y-3">
-          {isPaidBooking ? (
-            <RazorpayCheckout
-              booking={createdBooking}
-              eventName={availability?.name}
-              amount={createdBooking.totalPrice}
-              onStatusChange={({ busy }) => setPaymentBusy(busy)}
-              onSuccess={(verifiedResult) => {
-                navigate(`/bookings/${createdBooking._id}/confirmation`, {
-                  replace: true,
-                  state: { verifiedResult }
-                });
-              }}
-              onFailure={({ reason, statusCode }) => {
-                setPaymentMessage(reason);
-                if (statusCode === 409 || statusCode === 410) {
-                  navigate(`/bookings/${createdBooking._id}/payment-failed`, {
-                    replace: true,
-                    state: { reason }
-                  });
-                }
-              }}
-              onDismiss={({ reason }) => setPaymentMessage(reason)}
-              className="w-full"
-            />
-          ) : null}
+          <RazorpayCheckout
+            booking={createdBooking}
+            amount={createdBooking.totalPrice}
+            onStatusChange={({ busy }) => setPaymentBusy(busy)}
+            onSuccess={(confirmationResult) => {
+              navigate(`/bookings/${createdBooking._id}/success`, {
+                replace: true,
+                state: { confirmationResult }
+              });
+            }}
+            onFailure={({ reason }) => {
+              setPaymentMessage(reason);
+            }}
+            className="w-full"
+          />
 
           <div className="flex flex-wrap gap-3 pt-1">
             <Link to="/my-bookings">

@@ -49,6 +49,14 @@ function MainNavbar({
 
           {isAuthenticated ? (
             <div className="flex items-center gap-2.5">
+              {user?.role === "ADMIN" ? (
+                <Link
+                  to="/admin"
+                  className="hidden rounded bg-[#2C314A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#E84D68] sm:inline-flex"
+                >
+                  Admin
+                </Link>
+              ) : null}
               <Link
                 to="/my-account"
                 className="hidden max-w-[130px] truncate text-xs font-medium text-[var(--text-primary)] transition hover:text-[var(--primary)] sm:inline"
