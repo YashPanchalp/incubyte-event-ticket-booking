@@ -73,12 +73,20 @@ npm test
 - `GET /api/auth/me` — Protected endpoint guarded by `authenticate` (`Bearer` JWT verification + MongoDB user lookup).
 - **Authorization Middleware (`backend/src/middleware/`):** `authenticate` and `authorizeRoles(...allowedRoles)` enforce database-backed `USER` and `ADMIN` access control.
 
+## Event Management API (Phase 4)
+
+- `GET /api/events` — Authenticated paginated listing of upcoming events sorted chronologically.
+- `GET /api/events/search` — Authenticated search across upcoming events by `name`, `venue`, `category`, `startDate` / `endDate`, `minPrice` / `maxPrice`, and pagination.
+- `POST /api/events` — `ADMIN`-only event creation with Zod validation and unique normalized `eventCode` (`409` on conflict).
+- `PUT /api/events/:id` — `ADMIN`-only partial event updates with schema validation and duplicate `eventCode` protection.
+- `DELETE /api/events/:id` — `ADMIN`-only event deletion guarded against events with confirmed bookings (`409`).
+
 ## Development Progress
 
 - [x] Phase 1: Project foundation
 - [x] Phase 2: Database integration
 - [x] Phase 3: Authentication and authorization
-- [ ] Phase 4: Event management
+- [x] Phase 4: Event management
 - [ ] Phase 5: Ticket booking and cancellation
 - [ ] Phase 6: Frontend integration
 - [ ] Phase 7: Testing and quality
