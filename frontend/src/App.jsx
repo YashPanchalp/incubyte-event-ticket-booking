@@ -7,6 +7,7 @@ import Home from "./pages/Home.jsx";
 import CategoryEvents from "./pages/CategoryEvents.jsx";
 import SearchResultsPage from "./pages/SearchResultsPage.jsx";
 import EventDetails from "./pages/EventDetails.jsx";
+import BookingPage from "./pages/BookingPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import GoogleCallbackPage from "./pages/GoogleCallbackPage.jsx";
@@ -50,19 +51,6 @@ function App() {
             />
             <Route path="/category/:slug" element={<CategoryEvents />} />
             <Route path="/events/:eventId" element={<EventDetails />} />
-            <Route
-              path="/events/:eventId/book"
-              element={
-                <ProtectedRoute>
-                  <PlaceholderPage
-                    title="Select Tickets"
-                    subtitle="Ticket selection and booking confirmation"
-                    routeLabel="/events/:eventId/book"
-                    description="Ticket booking step (Phase 6, Step 7) will be implemented here."
-                  />
-                </ProtectedRoute>
-              }
-            />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route
@@ -135,6 +123,14 @@ function App() {
             />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
+          <Route
+            path="/events/:eventId/book"
+            element={
+              <ProtectedRoute>
+                <BookingPage />
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </LocationProvider>
     </AuthProvider>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+const SEAT_ID_REGEX = /^[A-Z]\d{1,2}$/;
 
 const emptyStringToUndefined = (value) =>
     value === "" || value === null ? undefined : value;
@@ -21,6 +22,10 @@ export const bookingIdParamSchema = z.object({
     id: z.string().regex(OBJECT_ID_REGEX, "Invalid booking ID")
 });
 
+export const eventAvailabilityParamSchema = z.object({
+    eventId: z.string().regex(OBJECT_ID_REGEX, "Invalid event ID")
+});
+
 export const listBookingsQuerySchema = z.object({
     status: z.preprocess(
         emptyStringToUndefined,
@@ -35,3 +40,32 @@ export const listBookingsQuerySchema = z.object({
         z.coerce.number().int().min(1).max(100).default(10)
     )
 });
+
+const categorySelectionItemSchema = z
+    .object({
+        categoryName: z.string().trim().min(1).max(60),
+        quantity: z.number().int().min(1).max(20)
+    })
+    .strict();
+
+const step7BookingPayloadSchema = z
+    .object({
+        eventId: z.string().regex(OBJECT_ID_REGEX, "Invalid event ID"),
+        showDate: z.string().trim().min(4).max(40),
+        showTime: z.string().trim().min(3).max(40),
+        selections: z.array(categorySelectionItemSchema).min(1),
+        selectedSeats: z
+            .array(
+                z
+                    .string()
+                    .trim()
+                    .toUpperCase()
+                    .regex(SEAT_ID_REGEX, "Invalid seat identifier")
+            )
+            .optional()
+            .default([])
+    })
+    .strict();
+
+export const validateBookingSchema = step7BookingPayloadSchema;
+export const createStep7BookingSchema = step7BookingPayloadSchema;

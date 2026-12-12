@@ -348,10 +348,121 @@ const CATEGORY_DETAIL_DEFAULTS = {
     }
 };
 
+const formatSeedShowDate = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
+const buildBookingConfigForEvent = (event) => {
+    const baseDate = new Date(event.dateTime);
+    const day1 = formatSeedShowDate(baseDate);
+    const day2 = formatSeedShowDate(new Date(baseDate.getTime() + DAY_MS));
+
+    const isSeated = event.category === "theatre";
+    const totalSeats = Number(event.seatsAvailable || 0);
+    const basePrice = Number(event.ticketPrice || 0);
+
+    const shows = isSeated
+        ? [
+              { showDate: day1, showTimes: ["04:30 PM", "07:30 PM"] },
+              { showDate: day2, showTimes: ["06:00 PM"] }
+          ]
+        : [
+              { showDate: day1, showTimes: ["07:00 PM"] },
+              { showDate: day2, showTimes: ["05:00 PM", "08:00 PM"] }
+          ];
+
+    if (basePrice === 0) {
+        return {
+            bookingType: isSeated ? "seated" : "general",
+            maxTicketsPerBooking: 10,
+            shows,
+            ticketCategories: [
+                {
+                    name: "community-pass",
+                    label: "Community Entry Pass",
+                    price: 0,
+                    seatsAvailable: totalSeats,
+                    description: "Complimentary general access pass"
+                }
+            ],
+            ...(isSeated
+                ? { seatLayout: { rows: ["A", "B", "C", "D"], seatsPerRow: 8 } }
+                : {})
+        };
+    }
+
+    const tier1Seats = Math.ceil(totalSeats * 0.5);
+    const tier2Seats = Math.ceil(totalSeats * 0.3);
+    const tier3Seats = Math.max(0, totalSeats - tier1Seats - tier2Seats);
+
+    const ticketCategories = isSeated
+        ? [
+              {
+                  name: "balcony",
+                  label: "Balcony Tier",
+                  price: basePrice,
+                  seatsAvailable: tier1Seats,
+                  description: "Elevated auditorium view"
+              },
+              {
+                  name: "dress-circle",
+                  label: "Dress Circle",
+                  price: Math.round(basePrice * 1.5),
+                  seatsAvailable: tier2Seats,
+                  description: "Center auditorium cushioned seating"
+              },
+              {
+                  name: "orchestra-vip",
+                  label: "Orchestra Front",
+                  price: Math.round(basePrice * 2.2),
+                  seatsAvailable: tier3Seats,
+                  description: "Closest front-row stage view"
+              }
+          ]
+        : [
+              {
+                  name: "student-entry",
+                  label: "Student / Early Entry",
+                  price: basePrice,
+                  seatsAvailable: tier1Seats,
+                  description: "Standard event pass"
+              },
+              {
+                  name: "silver",
+                  label: "Silver Zone",
+                  price: Math.round(basePrice * 1.6),
+                  seatsAvailable: tier2Seats,
+                  description: "Dedicated mid-arena viewing section"
+              },
+              {
+                  name: "vip",
+                  label: "VIP Lounge Pass",
+                  price: Math.round(basePrice * 2.5),
+                  seatsAvailable: tier3Seats,
+                  description: "Priority entry lane & front viewing zone"
+              }
+          ];
+
+    return {
+        bookingType: isSeated ? "seated" : "general",
+        maxTicketsPerBooking: 10,
+        shows,
+        ticketCategories,
+        ...(isSeated
+            ? { seatLayout: { rows: ["A", "B", "C", "D"], seatsPerRow: 8 } }
+            : {})
+    };
+};
+
 const enrichEvent = (event) => {
     const defaults = CATEGORY_DETAIL_DEFAULTS[event.category] || {};
+    const bookingConfig = buildBookingConfigForEvent(event);
     return {
         ...defaults,
+        ...bookingConfig,
         address: event.venue,
         description: `${event.name} at ${event.venue}. Experience a curated live ${event.category} showcase with real-time seat availability, instant pass confirmation, and hassle-free gate entry.`,
         ...event
@@ -371,12 +482,37 @@ const upsertEvents = async (shouldReset) => {
             );
             seededEvents[item.eventCode] = updated;
         } else {
-            const { description, highlights, duration, language, ageLimit, address, ...core } = item;
+            const {
+                description,
+                highlights,
+                duration,
+                language,
+                ageLimit,
+                address,
+                bookingType,
+                maxTicketsPerBooking,
+                shows,
+                ticketCategories,
+                seatLayout,
+                ...core
+            } = item;
             const updated = await Event.findOneAndUpdate(
                 { eventCode: item.eventCode },
                 {
                     $setOnInsert: core,
-                    $set: { description, highlights, duration, language, ageLimit, address }
+                    $set: {
+                        description,
+                        highlights,
+                        duration,
+                        language,
+                        ageLimit,
+                        address,
+                        bookingType,
+                        maxTicketsPerBooking,
+                        shows,
+                        ticketCategories,
+                        ...(seatLayout ? { seatLayout } : {})
+                    }
                 },
                 { upsert: true, returnDocument: "after", runValidators: true }
             );

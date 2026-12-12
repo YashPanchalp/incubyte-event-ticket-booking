@@ -1,5 +1,55 @@
 import mongoose from "mongoose";
 
+const showScheduleSchema = new mongoose.Schema(
+    {
+        showDate: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        showTimes: {
+            type: [String],
+            default: []
+        }
+    },
+    { _id: false }
+);
+
+const ticketCategorySchema = new mongoose.Schema(
+    {
+        name: {
+            type: String,
+            required: true,
+            trim: true,
+            lowercase: true
+        },
+        label: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        price: {
+            type: Number,
+            required: true,
+            min: 0
+        },
+        seatsAvailable: {
+            type: Number,
+            required: true,
+            min: 0,
+            validate: {
+                validator: Number.isInteger,
+                message: "Category seats must be a whole number"
+            }
+        },
+        description: {
+            type: String,
+            trim: true
+        }
+    },
+    { _id: false }
+);
+
 const eventSchema = new mongoose.Schema(
     {
         eventCode: {
@@ -32,6 +82,41 @@ const eventSchema = new mongoose.Schema(
             type: String,
             required: true,
             enum: ["concert", "conference", "sports", "theatre"]
+        },
+
+        bookingType: {
+            type: String,
+            enum: ["general", "seated"],
+            default: "general"
+        },
+
+        maxTicketsPerBooking: {
+            type: Number,
+            default: 10,
+            min: 1,
+            max: 20
+        },
+
+        shows: {
+            type: [showScheduleSchema],
+            default: undefined
+        },
+
+        ticketCategories: {
+            type: [ticketCategorySchema],
+            default: undefined
+        },
+
+        seatLayout: {
+            rows: {
+                type: [String],
+                default: undefined
+            },
+            seatsPerRow: {
+                type: Number,
+                min: 1,
+                max: 30
+            }
         },
 
         dateTime: {

@@ -1,6 +1,10 @@
 import {
     bookTickets,
+    createStep7Booking,
+    getEventAvailability,
+    validateBookingSelection,
     getUserBookings,
+    getMyBookingsForUser,
     getBookingById,
     cancelBooking
 } from "../services/bookingService.js";
@@ -23,9 +27,66 @@ const book = async (req, res, next) => {
     }
 };
 
+const getAvailability = async (req, res, next) => {
+    try {
+        const availability = await getEventAvailability(req.params.eventId);
+
+        return res.status(200).json({
+            success: true,
+            data: availability
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const validateSelection = async (req, res, next) => {
+    try {
+        const result = await validateBookingSelection(req.body);
+
+        return res.status(200).json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const createReservation = async (req, res, next) => {
+    try {
+        const booking = await createStep7Booking(req.user._id, req.body);
+
+        return res.status(201).json({
+            success: true,
+            message: "Booking reservation created successfully",
+            data: booking
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const getMyBookings = async (req, res, next) => {
     try {
         const result = await getUserBookings(
+            req.user._id,
+            req.validatedQuery || req.query
+        );
+
+        return res.status(200).json({
+            success: true,
+            data: result.bookings,
+            pagination: result.pagination
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getMyBookingsStep7 = async (req, res, next) => {
+    try {
+        const result = await getMyBookingsForUser(
             req.user._id,
             req.validatedQuery || req.query
         );
@@ -69,7 +130,11 @@ const cancel = async (req, res, next) => {
 
 export {
     book,
+    getAvailability,
+    validateSelection,
+    createReservation,
     getMyBookings,
+    getMyBookingsStep7,
     getById,
     cancel
 };

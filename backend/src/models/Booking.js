@@ -1,5 +1,35 @@
 import mongoose from "mongoose";
 
+const ticketSelectionSchema = new mongoose.Schema(
+    {
+        categoryName: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        label: {
+            type: String,
+            trim: true
+        },
+        quantity: {
+            type: Number,
+            required: true,
+            min: 1
+        },
+        unitPrice: {
+            type: Number,
+            required: true,
+            min: 0
+        },
+        subtotal: {
+            type: Number,
+            required: true,
+            min: 0
+        }
+    },
+    { _id: false }
+);
+
 const bookingSchema = new mongoose.Schema(
     {
         user: {
@@ -30,6 +60,44 @@ const bookingSchema = new mongoose.Schema(
             min: 0
         },
 
+        showDate: {
+            type: String,
+            trim: true
+        },
+
+        showTime: {
+            type: String,
+            trim: true
+        },
+
+        ticketSelections: {
+            type: [ticketSelectionSchema],
+            default: undefined
+        },
+
+        selectedSeats: {
+            type: [String],
+            default: []
+        },
+
+        priceBreakdown: {
+            subtotal: { type: Number, min: 0 },
+            convenienceFee: { type: Number, min: 0 },
+            taxAmount: { type: Number, min: 0 },
+            total: { type: Number, min: 0 }
+        },
+
+        reservationState: {
+            type: String,
+            enum: ["confirmed", "pending", "expired", "cancelled"],
+            default: "confirmed"
+        },
+
+        expiresAt: {
+            type: Date,
+            default: null
+        },
+
         bookedAt: {
             type: Date,
             required: true,
@@ -54,6 +122,17 @@ const bookingSchema = new mongoose.Schema(
 
 bookingSchema.index({ user: 1, bookedAt: -1 });
 bookingSchema.index({ event: 1, status: 1 });
+bookingSchema.index({ reservationState: 1, expiresAt: 1 });
+bookingSchema.index(
+    { event: 1, showDate: 1, showTime: 1, selectedSeats: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            status: "confirmed",
+            "selectedSeats.0": { $exists: true }
+        }
+    }
+);
 
 const Booking = mongoose.model("Booking", bookingSchema);
 
