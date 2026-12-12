@@ -161,7 +161,7 @@ describe("Booking & Cancellation API (Phase 5)", () => {
             expect(savedBooking.status).toBe("confirmed");
         });
 
-        it("should ignore client-manipulated totalPrice and userId fields", async () => {
+        it("should reject client-manipulated totalPrice, userId, and status fields with 400", async () => {
             const event = await createTestEvent("TAMPER", {
                 ticketPrice: 600,
                 seatsAvailable: 10
@@ -174,15 +174,18 @@ describe("Booking & Cancellation API (Phase 5)", () => {
                     tickets: 2,
                     totalPrice: 1,
                     userId: userTwo._id.toString(),
-                    user: userTwo._id.toString()
+                    user: userTwo._id.toString(),
+                    status: "cancelled"
                 });
 
-            expect(response.status).toBe(201);
-            expect(response.body.data.totalPrice).toBe(1200);
+            expect(response.status).toBe(400);
+            expect(response.body.success).toBe(false);
 
-            const savedBooking = await Booking.findById(response.body.data._id);
-            expect(savedBooking.user.toString()).toBe(userOne._id.toString());
-            expect(savedBooking.totalPrice).toBe(1200);
+            const bookingCount = await Booking.countDocuments({ event: event._id });
+            expect(bookingCount).toBe(0);
+
+            const unchangedEvent = await Event.findById(event._id);
+            expect(unchangedEvent.seatsAvailable).toBe(10);
         });
 
         it.each([0, -2, 1.5, "2", null])(

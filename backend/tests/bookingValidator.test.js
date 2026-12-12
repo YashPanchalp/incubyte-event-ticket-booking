@@ -6,44 +6,52 @@ import {
 } from "../src/validators/bookingValidator.js";
 
 describe("Booking Validators", () => {
-    const validEventId = "507f1f77bcf86cd799439011";
+    const validObjectId = "507f1f77bcf86cd799439011";
 
     describe("createBookingSchema", () => {
-        it("should validate a valid booking payload", () => {
-            const result = createBookingSchema.safeParse({
-                eventId: validEventId,
-                tickets: 3
-            });
+        it("should validate a valid ticket quantity", () => {
+            const single = createBookingSchema.safeParse({ tickets: 1 });
+            const multiple = createBookingSchema.safeParse({ tickets: 4 });
 
-            expect(result.success).toBe(true);
-            expect(result.data).toEqual({
-                eventId: validEventId,
-                tickets: 3
-            });
+            expect(single.success).toBe(true);
+            expect(single.data).toEqual({ tickets: 1 });
+            expect(multiple.success).toBe(true);
+            expect(multiple.data).toEqual({ tickets: 4 });
         });
 
-        it("should reject invalid eventId, non-integer, zero, or negative tickets", () => {
-            expect(
-                createBookingSchema.safeParse({ eventId: "bad-id", tickets: 2 }).success
-            ).toBe(false);
-            expect(
-                createBookingSchema.safeParse({ eventId: validEventId, tickets: 0 }).success
-            ).toBe(false);
-            expect(
-                createBookingSchema.safeParse({ eventId: validEventId, tickets: -1 }).success
-            ).toBe(false);
-            expect(
-                createBookingSchema.safeParse({ eventId: validEventId, tickets: 1.5 }).success
-            ).toBe(false);
-            expect(
-                createBookingSchema.safeParse({ eventId: validEventId, tickets: "2" }).success
-            ).toBe(false);
+        it("should reject missing tickets", () => {
+            expect(createBookingSchema.safeParse({}).success).toBe(false);
+            expect(createBookingSchema.safeParse({ tickets: undefined }).success).toBe(false);
         });
+
+        it.each([0, -1, -5, 1.5, 2.25, "2", null, true])(
+            "should reject invalid ticket quantity %s",
+            (invalidTickets) => {
+                const result = createBookingSchema.safeParse({ tickets: invalidTickets });
+                expect(result.success).toBe(false);
+            }
+        );
+
+        it.each([
+            { tickets: 2, userId: validObjectId },
+            { tickets: 2, user: validObjectId },
+            { tickets: 2, status: "cancelled" },
+            { tickets: 2, totalPrice: 0 },
+            { tickets: 2, bookedAt: "2027-01-01T00:00:00Z" },
+            { tickets: 2, cancelledAt: "2027-01-01T00:00:00Z" },
+            { tickets: 2, extraField: "unexpected" }
+        ])(
+            "should reject unexpected client-controlled payload %o",
+            (payload) => {
+                const result = createBookingSchema.safeParse(payload);
+                expect(result.success).toBe(false);
+            }
+        );
     });
 
     describe("bookingIdParamSchema", () => {
         it("should validate 24-char hex booking IDs", () => {
-            expect(bookingIdParamSchema.safeParse({ id: validEventId }).success).toBe(true);
+            expect(bookingIdParamSchema.safeParse({ id: validObjectId }).success).toBe(true);
             expect(bookingIdParamSchema.safeParse({ id: "invalid" }).success).toBe(false);
         });
     });
