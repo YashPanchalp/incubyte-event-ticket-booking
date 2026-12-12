@@ -53,12 +53,26 @@ const authenticate = async (req, res, next) => {
             });
         }
 
-        const user = await User.findById(decoded.sub);
+        const userQuery = User.findById(decoded.sub);
+        const user =
+            typeof userQuery?.select === "function"
+                ? await userQuery.select("+tokenVersion")
+                : await userQuery;
 
         if (!user) {
             return res.status(401).json({
                 success: false,
                 message: "User account no longer exists"
+            });
+        }
+
+        if (
+            decoded.tv !== undefined &&
+            decoded.tv !== (user.tokenVersion ?? 0)
+        ) {
+            return res.status(401).json({
+                success: false,
+                message: "Session expired. Please sign in again."
             });
         }
 

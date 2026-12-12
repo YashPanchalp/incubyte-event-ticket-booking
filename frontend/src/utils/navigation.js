@@ -31,7 +31,8 @@ export const SECONDARY_NAV_RIGHT = [
 ];
 
 export const DRAWER_EXTRA_LINKS = [
-  { label: "My Bookings", to: "/bookings" },
+  { label: "My Account", to: "/my-account" },
+  { label: "My Bookings", to: "/my-bookings" },
   { label: "Admin Console", to: "/admin" }
 ];
 

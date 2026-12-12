@@ -3,18 +3,26 @@ import express from "express";
 import {
     register,
     login,
+    logout,
+    sendOtp,
+    verifyOtp,
+    getProviders,
     getMe
 } from "../controllers/authController.js";
 
 import {
     registerSchema,
-    loginSchema
+    loginSchema,
+    sendOtpSchema,
+    verifyOtpSchema
 } from "../validators/authValidator.js";
 
 import validate from "../middleware/validate.js";
 import authenticate from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+router.get("/providers", getProviders);
 
 router.post(
     "/register",
@@ -26,6 +34,24 @@ router.post(
     "/login",
     validate(loginSchema),
     login
+);
+
+router.post(
+    "/logout",
+    authenticate,
+    logout
+);
+
+router.post(
+    "/send-otp",
+    validate(sendOtpSchema),
+    sendOtp
+);
+
+router.post(
+    "/verify-otp",
+    validate(verifyOtpSchema),
+    verifyOtp
 );
 
 router.get(

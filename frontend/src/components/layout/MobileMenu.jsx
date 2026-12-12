@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, MapPin, Ticket, X } from "lucide-react";
 import {
   DRAWER_EXTRA_LINKS,
@@ -7,6 +7,7 @@ import {
   SECONDARY_NAV_RIGHT
 } from "../../utils/navigation.js";
 import useLocationContext from "../../hooks/useLocationContext.js";
+import useAuth from "../../hooks/useAuth.js";
 
 function DrawerSection({ title, items, onNavigate }) {
   return (
@@ -36,7 +37,9 @@ function DrawerSection({ title, items, onNavigate }) {
 }
 
 function MobileMenu({ isOpen, onClose, onSignIn }) {
+  const navigate = useNavigate();
   const { city, cities, setCity } = useLocationContext();
+  const { user, isAuthenticated, logout } = useAuth();
 
   useEffect(() => {
     if (!isOpen) {
@@ -79,9 +82,13 @@ function MobileMenu({ isOpen, onClose, onSignIn }) {
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--premiere)] px-4 py-4 text-white">
           <div>
-            <p className="text-base font-bold">Hey!</p>
+            <p className="text-base font-bold">
+              {isAuthenticated ? `Hey, ${user.name}!` : "Hey!"}
+            </p>
             <p className="text-xs text-white/75">
-              Unlock personalized event passes
+              {isAuthenticated
+                ? `${user.email || user.phone || ""} (${user.role})`
+                : "Unlock personalized event passes"}
             </p>
           </div>
           <button
@@ -99,18 +106,36 @@ function MobileMenu({ isOpen, onClose, onSignIn }) {
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--background)] text-[var(--primary)]">
               <Ticket className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span>Sign in to book and manage tickets</span>
+            <span>
+              {isAuthenticated
+                ? "Signed in and ready to book tickets"
+                : "Sign in to book and manage tickets"}
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onSignIn?.();
-            }}
-            className="shrink-0 rounded-[4px] border border-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
-          >
-            Sign in
-          </button>
+          {isAuthenticated ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                onClose();
+                navigate("/", { replace: true });
+              }}
+              className="shrink-0 rounded-[4px] border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+            >
+              Sign out
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSignIn?.();
+              }}
+              className="shrink-0 rounded-[4px] border border-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white"
+            >
+              Sign in
+            </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto">

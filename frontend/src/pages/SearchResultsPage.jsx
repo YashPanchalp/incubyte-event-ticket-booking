@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import Button from "../components/common/Button.jsx";
 import SectionHeading from "../components/common/SectionHeading.jsx";
 import EventCard from "../components/events/EventCard.jsx";
 import EventSkeleton from "../components/events/EventSkeleton.jsx";
+import useAuth from "../hooks/useAuth.js";
 import useEvents from "../hooks/useEvents.js";
 import useLocationContext from "../hooks/useLocationContext.js";
 import { getCategoryLabel } from "../utils/eventHelpers.js";
@@ -16,7 +17,7 @@ const VALID_BACKEND_CATEGORIES = new Set([
 ]);
 
 function SearchResultsPage() {
-  const navigate = useNavigate();
+  const { openAuthModal } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const { city } = useLocationContext();
 
@@ -109,7 +110,7 @@ function SearchResultsPage() {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => navigate("/login")}
+                onClick={openAuthModal}
               >
                 Sign in
               </Button>

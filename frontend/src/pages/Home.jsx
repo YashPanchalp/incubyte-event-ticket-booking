@@ -1,15 +1,15 @@
 import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
 import BannerCarousel from "../components/banners/BannerCarousel.jsx";
 import CategorySection from "../components/categories/CategorySection.jsx";
 import EventSection from "../components/events/EventSection.jsx";
 import FeaturedSection from "../components/featured/FeaturedSection.jsx";
+import useAuth from "../hooks/useAuth.js";
 import useEvents from "../hooks/useEvents.js";
 import useLocationContext from "../hooks/useLocationContext.js";
 import { deriveHomepageSections } from "../utils/eventHelpers.js";
 
 function Home() {
-  const navigate = useNavigate();
+  const { openAuthModal } = useAuth();
   const { city } = useLocationContext();
 
   const { events, loading, error, refetch } = useEvents({
@@ -23,7 +23,7 @@ function Home() {
   );
 
   const handleSignInRedirect = () => {
-    navigate("/login");
+    openAuthModal();
   };
 
   return (

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { SlidersHorizontal, X } from "lucide-react";
 import Button from "../components/common/Button.jsx";
 import SectionHeading from "../components/common/SectionHeading.jsx";
 import EventCard from "../components/events/EventCard.jsx";
 import EventSkeleton from "../components/events/EventSkeleton.jsx";
+import useAuth from "../hooks/useAuth.js";
 import useEvents from "../hooks/useEvents.js";
 import useLocationContext from "../hooks/useLocationContext.js";
 import {
@@ -65,7 +66,7 @@ const computePresetDates = (presetId, customStart, customEnd) => {
 
 function CategoryEvents({ categorySlug }) {
   const params = useParams();
-  const navigate = useNavigate();
+  const { openAuthModal } = useAuth();
   const { cities } = useLocationContext();
 
   const resolvedSlug = (categorySlug || params.slug || "").toLowerCase();
@@ -348,7 +349,7 @@ function CategoryEvents({ categorySlug }) {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => navigate("/login")}
+                  onClick={openAuthModal}
                 >
                   Sign in to view events
                 </Button>

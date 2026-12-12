@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import AuthContext from "../context/authContextObject.js";
 import {
   extractApiError,
   getUpcomingEvents,
@@ -18,6 +19,8 @@ const hasSearchFilters = (filters = {}) =>
 
 function useEvents(filters = {}, options = {}) {
   const { enabled = true } = options;
+  const auth = useContext(AuthContext);
+  const authToken = auth?.token || null;
 
   const serializedFilters = useMemo(
     () =>
@@ -88,6 +91,7 @@ function useEvents(filters = {}, options = {}) {
         if (controller.signal.aborted || err?.code === "ERR_CANCELED") {
           return;
         }
+        setEvents([]);
         setError(extractApiError(err));
       } finally {
         if (!controller.signal.aborted) {
@@ -101,7 +105,7 @@ function useEvents(filters = {}, options = {}) {
     return () => {
       controller.abort();
     };
-  }, [enabled, serializedFilters, refreshTick]);
+  }, [enabled, serializedFilters, refreshTick, authToken]);
 
   return {
     events,

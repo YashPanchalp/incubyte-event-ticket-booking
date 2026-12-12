@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^\+[1-9]\d{7,14}$/;
 
 const userSchema = new mongoose.Schema(
     {
@@ -14,15 +15,25 @@ const userSchema = new mongoose.Schema(
 
         email: {
             type: String,
-            required: true,
+            required: function () {
+                return !this.phone;
+            },
             lowercase: true,
             trim: true,
             match: [EMAIL_REGEX, "Please provide a valid email address"]
         },
 
+        phone: {
+            type: String,
+            trim: true,
+            match: [PHONE_REGEX, "Please provide a valid mobile number in E.164 format"]
+        },
+
         password: {
             type: String,
-            required: true,
+            required: function () {
+                return !this.phone;
+            },
             minlength: 8,
             select: false
         },
@@ -31,6 +42,12 @@ const userSchema = new mongoose.Schema(
             type: String,
             enum: ["USER", "ADMIN"],
             default: "USER"
+        },
+
+        tokenVersion: {
+            type: Number,
+            default: 0,
+            select: false
         }
     },
     {
@@ -38,7 +55,8 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ email: 1 }, { unique: true, sparse: true });
+userSchema.index({ phone: 1 }, { unique: true, sparse: true });
 
 const User = mongoose.model("User", userSchema);
 

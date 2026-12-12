@@ -7,6 +7,14 @@ import createHttpError from "../utils/createHttpError.js";
 // Precomputed valid bcrypt hash used to equalize login timing when a user does not exist.
 const DUMMY_BCRYPT_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO9Y7vM9lQ7sC9e6Z0V5i8wR2xK4yP6aW";
 
+const formatUserDto = (user) => ({
+    id: user._id,
+    name: user.name,
+    ...(user.email ? { email: user.email } : {}),
+    ...(user.phone ? { phone: user.phone } : {}),
+    role: user.role
+});
+
 const registerUser = async ({ name, email, password }) => {
     const normalizedEmail = email.toLowerCase();
 
@@ -27,12 +35,7 @@ const registerUser = async ({ name, email, password }) => {
             password: hashedPassword
         });
 
-        return {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role
-        };
+        return formatUserDto(user);
     } catch (error) {
         // Handles simultaneous registration attempts for the same email.
         if (error.code === 11000) {
@@ -46,7 +49,7 @@ const registerUser = async ({ name, email, password }) => {
 const loginUser = async ({ email, password }) => {
     const user = await User.findOne({
         email: email.toLowerCase()
-    }).select("+password");
+    }).select("+password +tokenVersion");
 
     const hashToCompare = user ? user.password : DUMMY_BCRYPT_HASH;
     const passwordMatches = await bcrypt.compare(
@@ -64,7 +67,8 @@ const loginUser = async ({ email, password }) => {
 
     const token = jwt.sign(
         {
-            sub: user._id.toString()
+            sub: user._id.toString(),
+            tv: user.tokenVersion ?? 0
         },
         process.env.JWT_SECRET,
         {
@@ -75,16 +79,30 @@ const loginUser = async ({ email, password }) => {
 
     return {
         token,
-        user: {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role
-        }
+        user: formatUserDto(user)
     };
 };
 
+const logoutUser = async (userId) => {
+    await User.findByIdAndUpdate(userId, {
+        $inc: { tokenVersion: 1 }
+    });
+};
+
+const getAuthProviders = () => ({
+    email: true,
+    mobileOtp: true,
+    google: Boolean(
+        process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+    ),
+    apple: Boolean(
+        process.env.APPLE_CLIENT_ID && process.env.APPLE_TEAM_ID
+    )
+});
+
 export {
     registerUser,
-    loginUser
+    loginUser,
+    logoutUser,
+    getAuthProviders
 };
