@@ -1,9 +1,9 @@
 import { NavLink, Link } from "react-router-dom";
 import {
-  ArrowLeft,
   BarChart3,
   CalendarDays,
   LayoutDashboard,
+  QrCode,
   Ticket,
   Users,
   X
@@ -14,7 +14,8 @@ const ADMIN_LINKS = [
   { to: "/admin/events", label: "Events & Tickets", icon: CalendarDays },
   { to: "/admin/bookings", label: "Bookings", icon: Ticket },
   { to: "/admin/users", label: "Users", icon: Users },
-  { to: "/admin/analytics", label: "Analytics", icon: BarChart3 }
+  { to: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/admin/check-in", label: "Gate Check-In", icon: QrCode }
 ];
 
 function AdminSidebar({ open = false, onClose }) {
@@ -75,14 +76,8 @@ function AdminSidebar({ open = false, onClose }) {
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to Storefront</span>
-          </Link>
+        <div className="border-t border-white/10 p-3 text-[11px] text-slate-300">
+          StagePass Admin Workspace
         </div>
       </aside>
     </>

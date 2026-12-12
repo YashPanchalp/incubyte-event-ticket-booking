@@ -14,7 +14,8 @@ const DEFAULT_BANNERS = [
     locationLabel: "Multi-City Venues",
     to: "/category/music",
     bgColor: "#2C314A",
-    accentColor: "#E84D68"
+    accentColor: "#E84D68",
+    imageUrl: "/assets/events/concert-live.jpg"
   },
   {
     id: "stadium-sports",
@@ -27,7 +28,8 @@ const DEFAULT_BANNERS = [
     locationLabel: "Ahmedabad • Vadodara • Mumbai",
     to: "/category/outdoor",
     bgColor: "#1E3246",
-    accentColor: "#159447"
+    accentColor: "#159447",
+    imageUrl: "/assets/events/sports-stadium.jpg"
   },
   {
     id: "tech-theatre",
@@ -40,7 +42,8 @@ const DEFAULT_BANNERS = [
     locationLabel: "Auditoriums & Convention Halls",
     to: "/category/workshops",
     bgColor: "#3A253B",
-    accentColor: "#E84D68"
+    accentColor: "#E84D68",
+    imageUrl: "/assets/events/conference-tech.jpg"
   }
 ];
 

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Navigate } from "react-router-dom";
 import BannerCarousel from "../components/banners/BannerCarousel.jsx";
 import CategorySection from "../components/categories/CategorySection.jsx";
 import EventSection from "../components/events/EventSection.jsx";
@@ -9,18 +10,27 @@ import useLocationContext from "../hooks/useLocationContext.js";
 import { deriveHomepageSections } from "../utils/eventHelpers.js";
 
 function Home() {
-  const { openAuthModal } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const { city } = useLocationContext();
 
-  const { events, loading, error, refetch } = useEvents({
-    page: 1,
-    limit: 100
-  });
+  const isAdmin = user?.role === "ADMIN";
+
+  const { events, loading, error, refetch } = useEvents(
+    {
+      page: 1,
+      limit: 100
+    },
+    { enabled: !isAdmin }
+  );
 
   const sections = useMemo(
     () => deriveHomepageSections(events, city),
     [events, city]
   );
+
+  if (isAdmin) {
+    return <Navigate to="/admin" replace />;
+  }
 
   const handleSignInRedirect = () => {
     openAuthModal();

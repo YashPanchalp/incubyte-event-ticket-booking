@@ -141,6 +141,37 @@ export const formatEventPrice = (price) => {
 export const getCategoryLabel = (category) =>
   CATEGORY_LABELS[category] || category || "Event";
 
+export const getEventTopicMedia = (event) => {
+  const title = (event?.name || "").toLowerCase();
+  const category = event?.category;
+
+  if (category === "concert") {
+    return /acoustic|sufi|indie|jam|unplugged/i.test(title)
+      ? "/assets/events/concert-acoustic.jpg"
+      : "/assets/events/concert-live.jpg";
+  }
+
+  if (category === "conference") {
+    return /design|ux|craft|fintech|product/i.test(title)
+      ? "/assets/events/conference-design.jpg"
+      : "/assets/events/conference-tech.jpg";
+  }
+
+  if (category === "sports") {
+    return /marathon|run|chess/i.test(title)
+      ? "/assets/events/sports-marathon.jpg"
+      : "/assets/events/sports-stadium.jpg";
+  }
+
+  if (category === "theatre") {
+    return /comedy|improv|standup/i.test(title)
+      ? "/assets/events/comedy-standup.jpg"
+      : "/assets/events/theatre-stage.jpg";
+  }
+
+  return "/assets/events/concert-live.jpg";
+};
+
 export const extractCityFromVenue = (venue = "") => {
   const parts = venue
     .split(",")

@@ -457,12 +457,52 @@ const buildBookingConfigForEvent = (event) => {
     };
 };
 
+const resolveEventMedia = (event) => {
+    const title = (event?.name || "").toLowerCase();
+    const category = event?.category;
+
+    if (category === "concert") {
+        const asset = /acoustic|sufi|indie|jam|unplugged/i.test(title)
+            ? "/assets/events/concert-acoustic.jpg"
+            : "/assets/events/concert-live.jpg";
+        return { posterUrl: asset, bannerUrl: asset };
+    }
+
+    if (category === "conference") {
+        const asset = /design|ux|craft|fintech|product/i.test(title)
+            ? "/assets/events/conference-design.jpg"
+            : "/assets/events/conference-tech.jpg";
+        return { posterUrl: asset, bannerUrl: asset };
+    }
+
+    if (category === "sports") {
+        const asset = /marathon|run|chess/i.test(title)
+            ? "/assets/events/sports-marathon.jpg"
+            : "/assets/events/sports-stadium.jpg";
+        return { posterUrl: asset, bannerUrl: asset };
+    }
+
+    if (category === "theatre") {
+        const asset = /comedy|improv|standup/i.test(title)
+            ? "/assets/events/comedy-standup.jpg"
+            : "/assets/events/theatre-stage.jpg";
+        return { posterUrl: asset, bannerUrl: asset };
+    }
+
+    return {
+        posterUrl: "/assets/events/concert-live.jpg",
+        bannerUrl: "/assets/events/concert-live.jpg"
+    };
+};
+
 const enrichEvent = (event) => {
     const defaults = CATEGORY_DETAIL_DEFAULTS[event.category] || {};
     const bookingConfig = buildBookingConfigForEvent(event);
+    const media = resolveEventMedia(event);
     return {
         ...defaults,
         ...bookingConfig,
+        ...media,
         address: event.venue,
         description: `${event.name} at ${event.venue}. Experience a curated live ${event.category} showcase with real-time seat availability, instant pass confirmation, and hassle-free gate entry.`,
         ...event
@@ -494,6 +534,8 @@ const upsertEvents = async (shouldReset) => {
                 shows,
                 ticketCategories,
                 seatLayout,
+                posterUrl,
+                bannerUrl,
                 ...core
             } = item;
             const updated = await Event.findOneAndUpdate(
@@ -511,6 +553,8 @@ const upsertEvents = async (shouldReset) => {
                         maxTicketsPerBooking,
                         shows,
                         ticketCategories,
+                        posterUrl,
+                        bannerUrl,
                         ...(seatLayout ? { seatLayout } : {})
                     }
                 },

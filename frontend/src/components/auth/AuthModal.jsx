@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import Modal from "../common/Modal.jsx";
 import AuthOptions from "./AuthOptions.jsx";
 import {
@@ -9,6 +9,7 @@ import {
 
 function AuthModal({ isOpen, onClose, onSuccess }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [providers, setProviders] = useState({
     email: true,
     google: false,
@@ -47,6 +48,9 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     setProviderMessage("");
     onSuccess?.(result);
     onClose?.();
+    if (result?.user?.role === "ADMIN") {
+      navigate("/admin", { replace: true });
+    }
   };
 
   const handleGoogleClick = () => {

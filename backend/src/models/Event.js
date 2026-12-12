@@ -227,6 +227,7 @@ const eventSchema = new mongoose.Schema(
 );
 
 eventSchema.index({ eventCode: 1 }, { unique: true });
+eventSchema.index({ status: 1, dateTime: 1 });
 eventSchema.index({ category: 1, dateTime: 1 });
 eventSchema.index({ dateTime: 1 });
 

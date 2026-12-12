@@ -4,7 +4,7 @@ import { CalendarDays, Clock, Download, MapPin, QrCode, Ticket } from "lucide-re
 import Button from "../components/common/Button.jsx";
 import Loader from "../components/common/Loader.jsx";
 import SectionHeading from "../components/common/SectionHeading.jsx";
-import RazorpayCheckout from "../components/payments/RazorpayCheckout.jsx";
+import MockPaymentConfirm from "../components/booking/MockPaymentConfirm.jsx";
 import {
   cancelBookingById,
   extractBookingError,
@@ -324,7 +324,7 @@ function MyBookings() {
                   ) : null}
 
                   {isPendingHold ? (
-                    <RazorpayCheckout
+                    <MockPaymentConfirm
                       booking={booking}
                       compact
                       buttonLabel="Confirm Booking"

@@ -13,7 +13,7 @@ export const confirmBooking = async (bookingId) => {
 };
 
 export const getBookingConfirmationDetails = async (bookingId, signal) => {
-  const response = await api.get(`/payments/booking/${bookingId}`, { signal });
+  const response = await api.get(`/tickets/booking/${bookingId}`, { signal });
   return response.data?.data;
 };
 

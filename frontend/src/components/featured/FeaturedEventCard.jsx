@@ -6,14 +6,16 @@ import {
   extractCityFromVenue,
   formatEventPrice,
   formatShortEventDate,
-  getCategoryLabel
+  getCategoryLabel,
+  getEventTopicMedia
 } from "../../utils/eventHelpers.js";
 
 function FeaturedEventCard({ event }) {
   const [imageError, setImageError] = useState(false);
 
   const eventId = event?._id || event?.id || event?.eventCode;
-  const posterUrl = event?.posterUrl || event?.imageUrl || event?.image;
+  const posterUrl =
+    event?.posterUrl || event?.bannerUrl || event?.imageUrl || getEventTopicMedia(event);
   const hasPosterImage = Boolean(posterUrl) && !imageError;
 
   const palette = CATEGORY_POSTER_PALETTES[event?.category] || {

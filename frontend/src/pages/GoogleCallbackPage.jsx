@@ -29,8 +29,11 @@ function GoogleCallbackPage() {
     window.history.replaceState(null, "", window.location.pathname);
 
     completeOAuthLogin(token)
-      .then(() => {
-        navigate(returnTo, { replace: true });
+      .then((currentUser) => {
+        navigate(
+          currentUser?.role === "ADMIN" ? "/admin" : returnTo,
+          { replace: true }
+        );
       })
       .catch((error) => {
         setErrorMessage(

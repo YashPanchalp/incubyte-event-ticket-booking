@@ -630,6 +630,27 @@ const bookTickets = async (eventId, userId, tickets) => {
             throw createHttpError(409, "Insufficient seats available");
         }
 
+        if (updatedEvent.status === "draft" || updatedEvent.status === "archived") {
+            throw createHttpError(400, "Event is not open for bookings");
+        }
+
+        if (
+            updatedEvent.salesStartDate &&
+            new Date(updatedEvent.salesStartDate) > now
+        ) {
+            throw createHttpError(400, "Ticket sales have not started yet");
+        }
+
+        if (
+            updatedEvent.salesEndDate &&
+            new Date(updatedEvent.salesEndDate) < now
+        ) {
+            throw createHttpError(
+                400,
+                "Ticket sales window has ended for this event"
+            );
+        }
+
         const totalPrice = Number((updatedEvent.ticketPrice * tickets).toFixed(2));
 
         const [booking] = await Booking.create(

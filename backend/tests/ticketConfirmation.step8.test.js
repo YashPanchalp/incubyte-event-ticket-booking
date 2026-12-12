@@ -296,4 +296,28 @@ describe("Booking Confirmation, QR Tickets & Venue Check-In API (Step 8)", () =>
             .send({});
         expect(checkInCancelled.status).toBe(400);
     });
+
+    it("should fetch booking and generated ticket together via GET /api/tickets/booking/:bookingId and enforce ownership", async () => {
+        const { booking } = await createEventAndPendingBooking("FETCH");
+
+        const confirmRes = await request(app)
+            .post(`/api/bookings/${booking._id}/confirm`)
+            .set("Authorization", `Bearer ${tokenOne}`)
+            .send({});
+        expect(confirmRes.status).toBe(200);
+
+        const forbidden = await request(app)
+            .get(`/api/tickets/booking/${booking._id}`)
+            .set("Authorization", `Bearer ${tokenTwo}`);
+        expect(forbidden.status).toBe(403);
+
+        const ownerRes = await request(app)
+            .get(`/api/tickets/booking/${booking._id}`)
+            .set("Authorization", `Bearer ${tokenOne}`);
+        expect(ownerRes.status).toBe(200);
+        expect(ownerRes.body.data.booking._id).toBe(booking._id);
+        expect(ownerRes.body.data.ticket.ticketNumber).toBe(
+            confirmRes.body.data.ticket.ticketNumber
+        );
+    });
 });

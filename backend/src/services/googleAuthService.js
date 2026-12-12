@@ -16,8 +16,16 @@ const getGoogleRedirectUri = () =>
     process.env.GOOGLE_REDIRECT_URI ||
     `http://localhost:${process.env.PORT || 5000}/api/auth/google/callback`;
 
-const getClientOrigin = () =>
-    process.env.CLIENT_URL || process.env.CORS_ORIGIN || "http://localhost:5173";
+const getClientOrigin = () => {
+    if (process.env.CLIENT_URL) {
+        return process.env.CLIENT_URL.trim();
+    }
+    const firstCorsOrigin = (process.env.CORS_ORIGIN || "")
+        .split(",")
+        .map((origin) => origin.trim())
+        .find((origin) => origin && origin !== "*");
+    return firstCorsOrigin || "http://localhost:5173";
+};
 
 const sanitizeReturnTo = (value) => {
     if (typeof value !== "string") {
@@ -138,7 +146,7 @@ const handleGoogleCallback = async ({ code, state, error }) => {
     }
 
     const profile = await profileRes.json();
-    if (!profile?.sub || !profile?.email || profile.email_verified === false) {
+    if (!profile?.sub || !profile?.email || profile.email_verified !== true) {
         throw createHttpError(401, "Verified Google email account is required");
     }
 
@@ -162,6 +170,13 @@ const handleGoogleCallback = async ({ code, state, error }) => {
         await user.save();
     }
 
+    if (user.status === "RESTRICTED") {
+        throw createHttpError(
+            403,
+            "Your account has been restricted by an administrator"
+        );
+    }
+
     const token = jwt.sign(
         {
             sub: user._id.toString(),
@@ -181,7 +196,8 @@ const handleGoogleCallback = async ({ code, state, error }) => {
             id: user._id,
             name: user.name,
             email: user.email,
-            role: user.role
+            role: user.role,
+            status: user.status || "ACTIVE"
         }
     };
 };

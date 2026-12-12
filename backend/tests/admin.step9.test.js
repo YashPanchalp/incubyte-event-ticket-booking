@@ -184,6 +184,17 @@ describe("Admin Dashboard, Management & Analytics API (Step 9)", () => {
             publicList.body.data.some((evt) => evt._id === eventId)
         ).toBe(false);
 
+        // Regular USER cannot inspect draft event directly via GET /api/events/:id
+        const nonAdminGetDraft = await request(app)
+            .get(`/api/events/${eventId}`)
+            .set("Authorization", `Bearer ${userToken}`);
+        expect(nonAdminGetDraft.status).toBe(404);
+
+        const adminGetDraft = await request(app)
+            .get(`/api/events/${eventId}`)
+            .set("Authorization", `Bearer ${adminToken}`);
+        expect(adminGetDraft.status).toBe(200);
+
         // Admin events listing includes draft events & filters cleanly
         const adminList = await request(app)
             .get(`/api/admin/events?status=draft&search=${codePrefix}`)

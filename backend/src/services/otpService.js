@@ -180,6 +180,13 @@ const verifyMobileOtp = async ({ countryCode, phoneNumber, otp, name }) => {
         user = await User.findById(user._id).select("+tokenVersion");
     }
 
+    if (user.status === "RESTRICTED") {
+        throw createHttpError(
+            403,
+            "Your account has been restricted by an administrator"
+        );
+    }
+
     const token = issueJwtForUser(user);
 
     return {
@@ -189,7 +196,8 @@ const verifyMobileOtp = async ({ countryCode, phoneNumber, otp, name }) => {
             name: user.name,
             ...(user.email ? { email: user.email } : {}),
             ...(user.phone ? { phone: user.phone } : {}),
-            role: user.role
+            role: user.role,
+            status: user.status || "ACTIVE"
         }
     };
 };

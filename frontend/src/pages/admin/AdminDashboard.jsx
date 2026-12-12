@@ -9,7 +9,7 @@ import {
   extractAdminError,
   getAdminDashboard
 } from "../../services/adminService.js";
-import { formatEventPrice, formatShortEventDate } from "../../utils/eventHelpers.js";
+import { formatEventPrice } from "../../utils/eventHelpers.js";
 
 function AdminDashboard() {
   const [data, setData] = useState(null);
@@ -53,13 +53,32 @@ function AdminDashboard() {
 
   const metrics = data?.metrics || {};
   const recentBookings = data?.recentBookings || [];
-  const upcomingEvents = data?.upcomingEvents || [];
   const popularEvents = data?.popularEvents || [];
   const trends = data?.analytics?.trends || [];
   const categories = data?.analytics?.categories || [];
 
   return (
     <div className="space-y-6">
+      {/* Quick Admin Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDDDDD] bg-[#FFFFFF] p-4 shadow-xs">
+        <div>
+          <h2 className="text-sm font-bold text-[#333333]">
+            Admin Operations Hub
+          </h2>
+          <p className="text-xs text-[#666666]">
+            Manage events, ticket inventory, bookings, user access, and gate check-ins.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/admin/events/new">
+            <Button variant="primary" size="sm">Create Event</Button>
+          </Link>
+          <Link to="/admin/check-in">
+            <Button variant="outline" size="sm">Gate Check-In</Button>
+          </Link>
+        </div>
+      </div>
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -113,17 +132,17 @@ function AdminDashboard() {
         />
       </div>
 
-      {/* Lists */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      {/* Admin Operations Lists (No customer event showcase) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Recent Bookings */}
-        <div className="rounded-xl border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-xs xl:col-span-1">
+        <div className="rounded-xl border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-bold text-[#333333]">Recent Bookings</h2>
             <Link
               to="/admin/bookings"
               className="text-xs font-semibold text-[#E84D68] hover:underline"
             >
-              View All
+              Manage Bookings
             </Link>
           </div>
           {recentBookings.length === 0 ? (
@@ -157,50 +176,13 @@ function AdminDashboard() {
           )}
         </div>
 
-        {/* Upcoming Events */}
-        <div className="rounded-xl border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-xs xl:col-span-1">
+        {/* Popular Events Performance */}
+        <div className="rounded-xl border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#333333]">Upcoming Events</h2>
-            <Link
-              to="/admin/events"
-              className="text-xs font-semibold text-[#E84D68] hover:underline"
-            >
-              Manage
-            </Link>
-          </div>
-          {upcomingEvents.length === 0 ? (
-            <p className="text-xs text-[#666666]">No upcoming published events.</p>
-          ) : (
-            <ul className="space-y-3 text-xs">
-              {upcomingEvents.map((evt) => (
-                <li
-                  key={evt._id}
-                  className="flex items-center justify-between gap-2 border-b border-[#DDDDDD] pb-2.5 last:border-b-0 last:pb-0"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-[#333333]">
-                      {evt.name}
-                    </p>
-                    <p className="truncate text-[#666666]">
-                      {formatShortEventDate(evt.dateTime)} &bull; {evt.venue}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded bg-[#F0F3F9] px-2 py-0.5 font-semibold text-[#333333]">
-                    {evt.seatsAvailable} left
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Popular Events */}
-        <div className="rounded-xl border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-xs xl:col-span-1">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#333333]">Popular Events</h2>
+            <h2 className="text-sm font-bold text-[#333333]">Top Performing Events</h2>
             <Link to="/admin/analytics">
               <Button variant="outline" size="sm">
-                Analytics
+                Full Analytics
               </Button>
             </Link>
           </div>

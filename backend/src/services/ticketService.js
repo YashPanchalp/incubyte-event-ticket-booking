@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 import QRCode from "qrcode";
-import PDFDocument from "pdfkit";
 import Booking from "../models/Booking.js";
 import Ticket from "../models/Ticket.js";
 import createHttpError from "../utils/createHttpError.js";
@@ -116,7 +116,7 @@ const generateTicketForBooking = async ({ booking, event, session }) => {
     return formatTicketResponse(booking, event, createdTicket);
 };
 
-const verifyTicketByNumber = async (rawTicketNumber) => {
+const verifyTicketByNumber = async (rawTicketNumber, requester) => {
     const ticketNumber = (rawTicketNumber || "").trim().toUpperCase();
     if (!ticketNumber) {
         throw createHttpError(400, "Ticket number is required");
@@ -129,6 +129,14 @@ const verifyTicketByNumber = async (rawTicketNumber) => {
 
     if (!ticket) {
         throw createHttpError(404, "Ticket not found");
+    }
+
+    const ownerId = (ticket.user?._id || ticket.user)?.toString();
+    const requesterId = requester?._id?.toString();
+    const isStaff = ["ADMIN", "ORGANIZER"].includes(requester?.role);
+
+    if (!isStaff && (!requesterId || ownerId !== requesterId)) {
+        throw createHttpError(403, "Access denied");
     }
 
     const booking = await Booking.findById(ticket.booking).lean();
@@ -201,118 +209,53 @@ const checkInTicketByNumber = async (rawTicketNumber, staffUser) => {
     };
 };
 
-const buildTicketPdfBuffer = async ({ booking, event, user, payment }) => {
-    const qrSource =
-        booking.ticketPayload ||
-        JSON.stringify({
-            ticketNumber: booking.ticketNumber,
-            bookingId: booking._id.toString()
-        });
-    const qrBuffer = await QRCode.toBuffer(qrSource, { width: 170, margin: 1 });
+const getBookingAndTicketByBookingId = async (bookingId, requester) => {
+    if (!mongoose.isValidObjectId(bookingId)) {
+        throw createHttpError(400, "Invalid booking ID");
+    }
 
-    return new Promise((resolve, reject) => {
-        const doc = new PDFDocument({ size: "A5", margin: 28 });
-        const chunks = [];
+    const booking = await Booking.findById(bookingId)
+        .populate("event", "eventCode name venue category dateTime ticketPrice")
+        .lean();
 
-        doc.on("data", (chunk) => chunks.push(chunk));
-        doc.on("end", () => resolve(Buffer.concat(chunks)));
-        doc.on("error", reject);
+    if (!booking) {
+        throw createHttpError(404, "Booking not found");
+    }
 
-        doc.rect(0, 0, doc.page.width, 64).fill("#E84D68");
-        doc
-            .fillColor("#FFFFFF")
-            .fontSize(20)
-            .font("Helvetica-Bold")
-            .text("StagePass E-Ticket", 28, 18);
-        doc
-            .fontSize(10)
-            .font("Helvetica")
-            .text(`Ticket #${booking.ticketNumber}`, 28, 42);
+    const requesterId =
+        requester && typeof requester === "object" && requester._id
+            ? requester._id.toString()
+            : requester
+              ? requester.toString()
+              : "";
 
-        doc.fillColor("#333333");
-        doc.y = 84;
-
-        doc
-            .fontSize(15)
-            .font("Helvetica-Bold")
-            .text(event?.name || "Event Pass");
-        doc.moveDown(0.35);
-
-        doc
-            .fontSize(10)
-            .font("Helvetica")
-            .fillColor("#666666")
-            .text(`Venue: ${event?.venue || "TBD"}`);
-        doc.text(
-            `Schedule: ${booking.showDate || "Scheduled"} • ${booking.showTime || ""}`
+    if (
+        booking.user.toString() !== requesterId &&
+        requester?.role !== "ADMIN"
+    ) {
+        throw createHttpError(
+            403,
+            "You do not have permission to access this booking"
         );
+    }
 
-        if (user?.name || user?.email) {
-            doc.text(`Attendee: ${user.name || ""} (${user.email || ""})`);
-        }
+    const ticketDoc = await Ticket.findOne({ booking: booking._id }).lean();
+    const ticket =
+        ticketDoc || booking.ticketNumber
+            ? formatTicketResponse(booking, booking.event, ticketDoc)
+            : null;
 
-        doc.moveDown(0.6);
-        doc.moveTo(28, doc.y).lineTo(doc.page.width - 28, doc.y).stroke("#DDDDDD");
-        doc.moveDown(0.6);
-
-        doc.fillColor("#333333").font("Helvetica-Bold").fontSize(11).text("Pass Details");
-        doc.moveDown(0.25);
-        doc.font("Helvetica").fontSize(10);
-
-        if (Array.isArray(booking.ticketSelections) && booking.ticketSelections.length > 0) {
-            for (const item of booking.ticketSelections) {
-                doc.text(
-                    `${item.label || item.categoryName} x ${item.quantity} — INR ${item.subtotal}`
-                );
-            }
-        } else {
-            doc.text(`Tickets: ${booking.tickets}`);
-        }
-
-        if (Array.isArray(booking.selectedSeats) && booking.selectedSeats.length > 0) {
-            doc
-                .font("Helvetica-Bold")
-                .fillColor("#E84D68")
-                .text(`Seats: ${booking.selectedSeats.join(", ")}`);
-            doc.fillColor("#333333").font("Helvetica");
-        }
-
-        doc.moveDown(0.3);
-        doc
-            .font("Helvetica-Bold")
-            .text(`Total Amount: INR ${Number(booking.totalPrice || 0).toFixed(2)}`);
-
-        if (payment?.razorpayPaymentId) {
-            doc
-                .font("Helvetica")
-                .fontSize(9)
-                .fillColor("#666666")
-                .text(`Ref: ${payment.razorpayPaymentId}`);
-        }
-
-        doc.moveDown(0.8);
-        doc.image(qrBuffer, (doc.page.width - 135) / 2, doc.y, {
-            width: 135,
-            height: 135
-        });
-
-        doc.y += 142;
-        doc
-            .fontSize(8.5)
-            .fillColor("#666666")
-            .text("Present this QR code at the venue entry gate.", {
-                align: "center"
-            });
-
-        doc.end();
-    });
+    return {
+        booking,
+        ticket
+    };
 };
 
 export {
     formatBookingReference,
     formatTicketResponse,
     generateTicketForBooking,
+    getBookingAndTicketByBookingId,
     verifyTicketByNumber,
-    checkInTicketByNumber,
-    buildTicketPdfBuffer
+    checkInTicketByNumber
 };

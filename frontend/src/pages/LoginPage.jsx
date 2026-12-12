@@ -10,7 +10,7 @@ import {
 function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
 
   const [providers, setProviders] = useState({
     email: true,
@@ -43,7 +43,12 @@ function LoginPage() {
   }, []);
 
   if (isAuthenticated) {
-    return <Navigate to={redirectTo} replace />;
+    return (
+      <Navigate
+        to={user?.role === "ADMIN" ? "/admin" : redirectTo}
+        replace
+      />
+    );
   }
 
   const handleGoogleClick = () => {
@@ -70,7 +75,12 @@ function LoginPage() {
           providers={providers}
           providerMessage={providerMessage}
           onSelectGoogle={handleGoogleClick}
-          onSuccess={() => navigate(redirectTo, { replace: true })}
+          onSuccess={(result) =>
+            navigate(
+              result?.user?.role === "ADMIN" ? "/admin" : redirectTo,
+              { replace: true }
+            )
+          }
         />
       </div>
     </section>

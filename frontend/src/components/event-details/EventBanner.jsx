@@ -4,13 +4,15 @@ import {
   CATEGORY_POSTER_PALETTES,
   extractCityFromVenue,
   formatShortEventDate,
-  getCategoryLabel
+  getCategoryLabel,
+  getEventTopicMedia
 } from "../../utils/eventHelpers.js";
 
 function EventBanner({ event }) {
   const [imageError, setImageError] = useState(false);
 
-  const imageUrl = event?.bannerUrl || event?.posterUrl || event?.imageUrl;
+  const imageUrl =
+    event?.bannerUrl || event?.posterUrl || event?.imageUrl || getEventTopicMedia(event);
   const hasImage = Boolean(imageUrl) && !imageError;
 
   const palette = CATEGORY_POSTER_PALETTES[event?.category] || {

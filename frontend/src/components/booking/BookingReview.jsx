@@ -3,7 +3,7 @@ import { CalendarDays, CheckCircle2, Clock, MapPin, Ticket } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom";
 import Button from "../common/Button.jsx";
 import PriceSummary from "./PriceSummary.jsx";
-import RazorpayCheckout from "../payments/RazorpayCheckout.jsx";
+import MockPaymentConfirm from "./MockPaymentConfirm.jsx";
 import { formatEventPrice } from "../../utils/eventHelpers.js";
 
 function BookingReview({
@@ -104,7 +104,7 @@ function BookingReview({
         </div>
 
         <div className="mt-6 space-y-3">
-          <RazorpayCheckout
+          <MockPaymentConfirm
             booking={createdBooking}
             amount={createdBooking.totalPrice}
             onStatusChange={({ busy }) => setPaymentBusy(busy)}

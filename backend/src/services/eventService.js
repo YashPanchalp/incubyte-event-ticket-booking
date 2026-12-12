@@ -272,12 +272,28 @@ const formatEventDetailsDto = (event, currentUserId) => {
     };
 };
 
-const getEventById = async (eventId, currentUserId = null) => {
+const getEventById = async (eventId, requesterOrId = null) => {
     assertValidObjectId(eventId);
 
     const event = await Event.findById(eventId).lean();
 
     if (!event) {
+        throw createHttpError(404, "Event not found");
+    }
+
+    const requesterRole =
+        requesterOrId && typeof requesterOrId === "object" && requesterOrId.role
+            ? requesterOrId.role
+            : null;
+    const currentUserId =
+        requesterOrId && typeof requesterOrId === "object" && requesterOrId._id
+            ? requesterOrId._id
+            : requesterOrId;
+
+    if (
+        requesterRole !== "ADMIN" &&
+        (event.status === "draft" || event.status === "archived")
+    ) {
         throw createHttpError(404, "Event not found");
     }
 

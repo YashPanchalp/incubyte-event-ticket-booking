@@ -175,12 +175,21 @@ function MobileMenu({ isOpen, onClose, onSignIn }) {
           />
           <DrawerSection
             title="More"
-            items={SECONDARY_NAV_RIGHT}
+            items={SECONDARY_NAV_RIGHT.filter(
+              (item) => item.to !== "/admin" || user?.role === "ADMIN"
+            )}
             onNavigate={onClose}
           />
           <DrawerSection
             title="Account"
-            items={DRAWER_EXTRA_LINKS}
+            items={[
+              ...DRAWER_EXTRA_LINKS.filter(
+                (item) => item.to !== "/admin" || user?.role === "ADMIN"
+              ),
+              ...(user?.role === "ADMIN" || user?.role === "ORGANIZER"
+                ? [{ label: "Gate Check-In", to: "/check-in" }]
+                : [])
+            ]}
             onNavigate={onClose}
           />
         </div>

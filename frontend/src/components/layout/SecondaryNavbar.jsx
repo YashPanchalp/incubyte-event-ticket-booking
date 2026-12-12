@@ -1,8 +1,17 @@
 import { Link, useLocation } from "react-router-dom";
+import useAuth from "../../hooks/useAuth.js";
 import { SECONDARY_NAV_LEFT, SECONDARY_NAV_RIGHT } from "../../utils/navigation.js";
 
 function SecondaryNavbar() {
   const location = useLocation();
+  const { user } = useAuth();
+
+  const visibleRightLinks = SECONDARY_NAV_RIGHT.filter((item) => {
+    if (item.to === "/admin") {
+      return user?.role === "ADMIN";
+    }
+    return true;
+  });
 
   return (
     <nav
@@ -34,7 +43,7 @@ function SecondaryNavbar() {
         </div>
 
         <div className="hidden items-center gap-4 whitespace-nowrap md:flex lg:gap-6">
-          {SECONDARY_NAV_RIGHT.map((item) => {
+          {visibleRightLinks.map((item) => {
             const isActive = location.pathname === item.to;
 
             return (

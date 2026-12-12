@@ -81,7 +81,7 @@ function LocationSelector({ className = "" }) {
       </button>
 
       {isOpen ? (
-        <div className="absolute top-full right-0 z-50 mt-2 w-64 rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 shadow-lg">
+        <div className="absolute top-full right-0 z-50 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 shadow-lg sm:w-64">
           <div className="relative mb-2">
             <Search
               aria-hidden="true"

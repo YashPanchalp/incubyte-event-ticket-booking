@@ -7,6 +7,7 @@ import {
   formatEventPrice,
   formatShortEventDate,
   getCategoryLabel,
+  getEventTopicMedia,
   isPromotedEvent
 } from "../../utils/eventHelpers.js";
 
@@ -14,7 +15,8 @@ function EventCard({ event, variant = "light", className = "" }) {
   const [imageError, setImageError] = useState(false);
 
   const eventId = event?._id || event?.id || event?.eventCode;
-  const posterUrl = event?.posterUrl || event?.imageUrl || event?.image;
+  const posterUrl =
+    event?.posterUrl || event?.bannerUrl || event?.imageUrl || getEventTopicMedia(event);
   const hasPosterImage = Boolean(posterUrl) && !imageError;
 
   const isDark = variant === "dark";

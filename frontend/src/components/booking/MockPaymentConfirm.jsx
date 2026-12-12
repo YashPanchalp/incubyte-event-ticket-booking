@@ -34,7 +34,7 @@ const SIMULATED_METHODS = [
   }
 ];
 
-function RazorpayCheckout({
+function MockPaymentConfirm({
   booking,
   amount,
   disabled = false,
@@ -177,4 +177,4 @@ function RazorpayCheckout({
   );
 }
 
-export default RazorpayCheckout;
+export default MockPaymentConfirm;

@@ -117,20 +117,13 @@ const bookingSchema = new mongoose.Schema(
 
         paymentMethod: {
             type: String,
-            enum: ["NONE", "MOCK", "RAZORPAY"],
+            enum: ["NONE", "MOCK"],
             default: "NONE"
         },
 
         paymentStatus: {
             type: String,
-            enum: [
-                "unpaid",
-                "SIMULATED",
-                "paid",
-                "failed",
-                "refund_pending",
-                "refunded"
-            ],
+            enum: ["unpaid", "SIMULATED", "refunded"],
             default: "unpaid"
         },
 
@@ -142,12 +135,6 @@ const bookingSchema = new mongoose.Schema(
 
         confirmedAt: {
             type: Date,
-            default: null
-        },
-
-        payment: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Payment",
             default: null
         },
 

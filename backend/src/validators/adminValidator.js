@@ -4,6 +4,33 @@ const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 const VALID_CATEGORIES = ["concert", "conference", "sports", "theatre"];
 const VALID_BOOKING_TYPES = ["general", "seated"];
 const VALID_EVENT_STATUSES = ["draft", "published", "archived"];
+const RASTER_DATA_IMAGE_REGEX =
+    /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+const isSafeMediaSource = (val) => {
+    if (!val) return true;
+    if (val.startsWith("/assets/")) {
+        return !val.includes("..") && !/\s/.test(val);
+    }
+    if (RASTER_DATA_IMAGE_REGEX.test(val)) {
+        return true;
+    }
+    try {
+        const parsed = new URL(val);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+        return false;
+    }
+};
+
+const safeMediaSourceSchema = z
+    .string()
+    .trim()
+    .max(2_000_000)
+    .refine(
+        isSafeMediaSource,
+        "Media URL must be an http(s) URL, /assets/ path, or PNG/JPEG/WEBP data image"
+    );
 
 const ticketCategoryInputSchema = z.object({
     name: z.string().trim().min(1).max(60),
@@ -58,8 +85,8 @@ export const adminCreateEventSchema = z
         duration: z.string().trim().max(80).optional(),
         language: z.string().trim().max(100).optional(),
         ageLimit: z.string().trim().max(60).optional(),
-        posterUrl: z.string().trim().max(2_000_000).optional(),
-        bannerUrl: z.string().trim().max(2_000_000).optional(),
+        posterUrl: safeMediaSourceSchema.optional(),
+        bannerUrl: safeMediaSourceSchema.optional(),
         highlights: z.array(z.string().trim().min(1).max(300)).optional(),
         terms: z.array(z.string().trim().min(1).max(400)).optional(),
         shows: z.array(showScheduleInputSchema).optional(),

@@ -13,7 +13,7 @@ const formatUserDto = (user) => ({
     ...(user.email ? { email: user.email } : {}),
     ...(user.phone ? { phone: user.phone } : {}),
     role: user.role,
-    status: user.status || "ACTIVE"
+    ...(user.status ? { status: user.status } : {})
 });
 
 const registerUser = async ({ name, email, password }) => {

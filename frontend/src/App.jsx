@@ -14,7 +14,6 @@ import GoogleCallbackPage from "./pages/GoogleCallbackPage.jsx";
 import MyAccount from "./pages/MyAccount.jsx";
 import MyBookings from "./pages/MyBookings.jsx";
 import BookingSuccess from "./pages/booking/BookingSuccess.jsx";
-import PaymentFailurePage from "./pages/PaymentFailurePage.jsx";
 import AdminLayout from "./layouts/AdminLayout.jsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import AdminEvents from "./pages/admin/AdminEvents.jsx";
@@ -23,6 +22,7 @@ import EditEvent from "./pages/admin/EditEvent.jsx";
 import AdminBookings from "./pages/admin/AdminBookings.jsx";
 import AdminUsers from "./pages/admin/AdminUsers.jsx";
 import AdminAnalytics from "./pages/admin/AdminAnalytics.jsx";
+import TicketCheckIn from "./pages/admin/TicketCheckIn.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import PlaceholderPage from "./components/common/PlaceholderPage.jsx";
 
@@ -116,10 +116,12 @@ function App() {
               }
             />
             <Route
-              path="/bookings/:bookingId/payment-failed"
+              path="/check-in"
               element={
-                <ProtectedRoute>
-                  <PaymentFailurePage />
+                <ProtectedRoute requiredRoles={["ADMIN", "ORGANIZER"]}>
+                  <section className="app-container py-8">
+                    <TicketCheckIn />
+                  </section>
                 </ProtectedRoute>
               }
             />
@@ -163,6 +165,7 @@ function App() {
             <Route path="bookings" element={<AdminBookings />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="analytics" element={<AdminAnalytics />} />
+            <Route path="check-in" element={<TicketCheckIn />} />
           </Route>
           <Route
             path="/events/:eventId/book"
