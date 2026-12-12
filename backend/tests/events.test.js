@@ -14,6 +14,7 @@ import request from "supertest";
 
 import app from "../src/app.js";
 import connectDB from "../src/config/database.js";
+import Booking from "../src/models/Booking.js";
 import Event from "../src/models/Event.js";
 import User from "../src/models/User.js";
 
@@ -51,7 +52,7 @@ describe("Event Management API", () => {
         process.env.JWT_SECRET = "test_secret_for_events_api_1234567890";
 
         await connectDB(process.env.MONGODB_TEST_URI);
-        await Promise.all([User.init(), Event.init()]);
+        await Promise.all([User.init(), Event.init(), Booking.init()]);
 
         adminUser = await User.create({
             name: "Events Admin",
@@ -82,6 +83,16 @@ describe("Event Management API", () => {
 
     afterEach(async () => {
         if (mongoose.connection.readyState === 1) {
+            const testEvents = await Event.find(
+                { eventCode: { $regex: new RegExp(`^${codePrefix}-`) } },
+                { _id: 1 }
+            );
+            const eventIds = testEvents.map((evt) => evt._id);
+
+            if (eventIds.length > 0) {
+                await Booking.deleteMany({ event: { $in: eventIds } });
+            }
+
             await Event.deleteMany({
                 eventCode: { $regex: new RegExp(`^${codePrefix}-`) }
             });
@@ -96,6 +107,16 @@ describe("Event Management API", () => {
         }
 
         if (mongoose.connection.readyState === 1) {
+            const testEvents = await Event.find(
+                { eventCode: { $regex: new RegExp(`^${codePrefix}-`) } },
+                { _id: 1 }
+            );
+            const eventIds = testEvents.map((evt) => evt._id);
+
+            if (eventIds.length > 0) {
+                await Booking.deleteMany({ event: { $in: eventIds } });
+            }
+
             await Event.deleteMany({
                 eventCode: { $regex: new RegExp(`^${codePrefix}-`) }
             });
@@ -125,6 +146,25 @@ describe("Event Management API", () => {
                 expect(response.status).toBe(401);
                 expect(response.body.success).toBe(false);
             }
+        });
+
+        it("should reject invalid and expired JWT tokens on event endpoints with 401", async () => {
+            const expiredToken = jwt.sign(
+                { sub: regularUser._id.toString() },
+                process.env.JWT_SECRET,
+                { algorithm: "HS256", expiresIn: "-1s" }
+            );
+
+            const invalidRes = await request(app)
+                .get("/api/events")
+                .set("Authorization", "Bearer not-a-valid-jwt");
+
+            const expiredRes = await request(app)
+                .get("/api/events/search?name=Sample")
+                .set("Authorization", `Bearer ${expiredToken}`);
+
+            expect(invalidRes.status).toBe(401);
+            expect(expiredRes.status).toBe(401);
         });
 
         it("should forbid USER from creating, updating, or deleting events with 403", async () => {
@@ -169,6 +209,26 @@ describe("Event Management API", () => {
             expect(response.body.data.eventCode).toBe(`${codePrefix}-CREATE-1`);
             expect(response.body.data.category).toBe("concert");
             expect(response.body.data.seatsAvailable).toBe(250);
+
+            const persisted = await Event.findById(response.body.data._id);
+            expect(persisted).not.toBeNull();
+            expect(persisted.eventCode).toBe(`${codePrefix}-CREATE-1`);
+        });
+
+        it("should allow ADMIN to create a free event with zero ticketPrice and zero seatsAvailable", async () => {
+            const response = await request(app)
+                .post("/api/events")
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send(
+                    buildEventPayload("FREE-ZERO", {
+                        ticketPrice: 0,
+                        seatsAvailable: 0
+                    })
+                );
+
+            expect(response.status).toBe(201);
+            expect(response.body.data.ticketPrice).toBe(0);
+            expect(response.body.data.seatsAvailable).toBe(0);
         });
 
         it("should reject duplicate event codes including case-insensitive variants with 409", async () => {
@@ -238,6 +298,16 @@ describe("Event Management API", () => {
                 .post("/api/events")
                 .set("Authorization", `Bearer ${adminToken}`)
                 .send(buildEventPayload("BAD-CAT", { category: "gaming" }));
+
+            expect(response.status).toBe(400);
+            expect(response.body.success).toBe(false);
+        });
+
+        it("should reject past dateTime on event creation with 400", async () => {
+            const response = await request(app)
+                .post("/api/events")
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send(buildEventPayload("PAST-CREATE", { dateTime: pastDate(2).toISOString() }));
 
             expect(response.status).toBe(400);
             expect(response.body.success).toBe(false);
@@ -325,6 +395,19 @@ describe("Event Management API", () => {
                 expect(page1Ids.has(evt._id)).toBe(false);
             }
         });
+
+        it("should reject invalid pagination query parameters with 400", async () => {
+            const badPageRes = await request(app)
+                .get("/api/events?page=0&limit=10")
+                .set("Authorization", `Bearer ${userToken}`);
+
+            const badLimitRes = await request(app)
+                .get("/api/events?page=1&limit=101")
+                .set("Authorization", `Bearer ${userToken}`);
+
+            expect(badPageRes.status).toBe(400);
+            expect(badLimitRes.status).toBe(400);
+        });
     });
 
     describe("GET /api/events/search", () => {
@@ -407,14 +490,14 @@ describe("Event Management API", () => {
             expect(matching.map((e) => e.eventCode)).toEqual([`${codePrefix}-SRCH-2`]);
         });
 
-        it("should search by date range (dateFrom & dateTo)", async () => {
+        it("should search by date range (startDate & endDate)", async () => {
             await seedSearchCatalog();
 
-            const dateFrom = futureDate(10).toISOString();
-            const dateTo = futureDate(30).toISOString();
+            const startDate = futureDate(10).toISOString();
+            const endDate = futureDate(30).toISOString();
 
             const response = await request(app)
-                .get(`/api/events/search?dateFrom=${encodeURIComponent(dateFrom)}&dateTo=${encodeURIComponent(dateTo)}`)
+                .get(`/api/events/search?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`)
                 .set("Authorization", `Bearer ${userToken}`);
 
             expect(response.status).toBe(200);
@@ -478,8 +561,66 @@ describe("Event Management API", () => {
                 .get("/api/events/search?category=gaming")
                 .set("Authorization", `Bearer ${userToken}`);
 
+            const badDateRangeRes = await request(app)
+                .get(
+                    `/api/events/search?startDate=${encodeURIComponent(futureDate(30).toISOString())}&endDate=${encodeURIComponent(futureDate(5).toISOString())}`
+                )
+                .set("Authorization", `Bearer ${userToken}`);
+
             expect(badRangeRes.status).toBe(400);
             expect(badCategoryRes.status).toBe(400);
+            expect(badDateRangeRes.status).toBe(400);
+        });
+
+        it("should exclude past events from search results and handle regex characters safely", async () => {
+            await Event.create([
+                buildEventPayload("SRCH-PAST", {
+                    name: "Node.js (Legacy)",
+                    dateTime: pastDate(3),
+                    ticketPrice: 500
+                }),
+                buildEventPayload("SRCH-FUTURE", {
+                    name: "Node.js (2027)",
+                    dateTime: futureDate(12),
+                    ticketPrice: 500
+                })
+            ]);
+
+            const response = await request(app)
+                .get(`/api/events/search?name=${encodeURIComponent("Node.js (")}`)
+                .set("Authorization", `Bearer ${userToken}`);
+
+            expect(response.status).toBe(200);
+            const matching = response.body.data.filter((e) =>
+                e.eventCode.startsWith(codePrefix)
+            );
+            expect(matching.map((e) => e.eventCode)).toEqual([
+                `${codePrefix}-SRCH-FUTURE`
+            ]);
+        });
+
+        it("should support single-bound price filtering and empty search query", async () => {
+            await seedSearchCatalog();
+
+            const minOnlyRes = await request(app)
+                .get("/api/events/search?minPrice=1200")
+                .set("Authorization", `Bearer ${userToken}`);
+
+            expect(minOnlyRes.status).toBe(200);
+            const highPriced = minOnlyRes.body.data.filter((e) =>
+                e.eventCode.startsWith(codePrefix)
+            );
+            expect(highPriced.map((e) => e.eventCode)).toEqual([
+                `${codePrefix}-SRCH-2`,
+                `${codePrefix}-SRCH-4`
+            ]);
+
+            const allRes = await request(app)
+                .get("/api/events/search")
+                .set("Authorization", `Bearer ${userToken}`);
+
+            expect(allRes.status).toBe(200);
+            expect(allRes.body.data.length).toBeGreaterThanOrEqual(4);
         });
     });
 
@@ -550,9 +691,21 @@ describe("Event Management API", () => {
                 .set("Authorization", `Bearer ${adminToken}`)
                 .send({ category: "esports" });
 
+            const fractionalSeats = await request(app)
+                .put(`/api/events/${event._id}`)
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({ seatsAvailable: 4.5 });
+
+            const emptyBody = await request(app)
+                .put(`/api/events/${event._id}`)
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({});
+
             expect(badPrice.status).toBe(400);
             expect(badSeats.status).toBe(400);
             expect(badCategory.status).toBe(400);
+            expect(fractionalSeats.status).toBe(400);
+            expect(emptyBody.status).toBe(400);
         });
 
         it("should return 404 for nonexistent event ID and 400 for malformed ID", async () => {
@@ -601,6 +754,49 @@ describe("Event Management API", () => {
 
             expect(notFoundRes.status).toBe(404);
             expect(badIdRes.status).toBe(400);
+        });
+
+        it("should reject deletion with 409 when confirmed bookings exist", async () => {
+            const event = await Event.create(buildEventPayload("DEL-BOOKED"));
+            await Booking.create({
+                user: regularUser._id,
+                event: event._id,
+                tickets: 2,
+                totalPrice: 1000,
+                status: "confirmed"
+            });
+
+            const response = await request(app)
+                .delete(`/api/events/${event._id}`)
+                .set("Authorization", `Bearer ${adminToken}`);
+
+            expect(response.status).toBe(409);
+            expect(response.body.success).toBe(false);
+
+            const stillExists = await Event.findById(event._id);
+            expect(stillExists).not.toBeNull();
+        });
+
+        it("should allow deletion when an event only has cancelled bookings", async () => {
+            const event = await Event.create(buildEventPayload("DEL-CANCELLED"));
+            await Booking.create({
+                user: regularUser._id,
+                event: event._id,
+                tickets: 1,
+                totalPrice: 500,
+                status: "cancelled",
+                cancelledAt: new Date()
+            });
+
+            const response = await request(app)
+                .delete(`/api/events/${event._id}`)
+                .set("Authorization", `Bearer ${adminToken}`);
+
+            expect(response.status).toBe(200);
+            expect(response.body.success).toBe(true);
+
+            const deleted = await Event.findById(event._id);
+            expect(deleted).toBeNull();
         });
     });
 });
