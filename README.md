@@ -41,8 +41,9 @@ A full-stack, BookMyShow-inspired Event Ticket Booking System built in **JavaScr
 
 - `backend/` — Express REST API (`src/config`, `models`, `validators`, `middleware`, `controllers`, `services`, `routes`, `utils`, `seeds`) and Vitest/Supertest test suite (`tests/`).
 - `frontend/` — React + Vite SPA (`src/components`, `pages`, `layouts`, `context`, `hooks`, `services`, `routes`, `utils`, `styles`, `public/assets/events`).
-- `prompts/` — Directory reserved for AI conversation exports.
+- `prompts/` — Complete phase-by-phase AI prompt & engineering records ([prompts/README.md](./prompts/README.md)).
 - `screenshots/` — Directory reserved for application screenshots.
+- [DEPLOYMENT.md](./DEPLOYMENT.md) — Step-by-step production deployment guide for MongoDB Atlas, Render (backend), and Vercel (frontend).
 
 ---
 
@@ -197,16 +198,19 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 ## Production Deployment Checklist
 
+For complete step-by-step Render (Backend), Vercel (Frontend), MongoDB Atlas, and Google OAuth production setup instructions, see **[DEPLOYMENT.md](./DEPLOYMENT.md)**.
+
 1. **MongoDB Atlas**:
    - Use an M0/M10+ replica-set URI for `MONGODB_URI`.
    - Restrict Network Access IP allowlist to your backend host egress IPs.
-2. **Backend (Render / Railway / VPS)**:
-   - Set `NODE_ENV=production`, a strong `>=32`-char `JWT_SECRET`, `CORS_ORIGIN=https://<your-frontend-domain>`, `CLIENT_URL=https://<your-frontend-domain>`, and `GOOGLE_REDIRECT_URI=https://<your-backend-domain>/api/auth/google/callback`.
-   - Note: `app.set("trust proxy", 1)` is configured for accurate client IP rate-limiting behind reverse proxies.
-   - Register `https://<your-backend-domain>/api/auth/google/callback` in Google Cloud Console Authorized Redirect URIs.
-3. **Frontend (Vercel / Netlify / Static Host)**:
-   - Set `VITE_API_BASE_URL=https://<your-backend-domain>/api` before `npm run build`.
-   - SPA deep-link rewrites are included via [frontend/vercel.json](file:///c:/Users/776ya/Home/Desktop/incubyte-event-ticket-booking/frontend/vercel.json) and [frontend/public/_redirects](file:///c:/Users/776ya/Home/Desktop/incubyte-event-ticket-booking/frontend/public/_redirects).
+2. **Backend (Render)**:
+   - Root directory `backend`, build `npm install`, start `npm start`.
+   - Set `NODE_ENV=production`, a strong `>=32`-char `JWT_SECRET`, `CORS_ORIGIN=https://<your-vercel-domain>`, `CLIENT_URL=https://<your-vercel-domain>`, and `GOOGLE_REDIRECT_URI=https://<your-render-domain>/api/auth/google/callback`.
+   - Note: `app.set("trust proxy", 1)` is configured for accurate client IP rate-limiting behind Render's proxy.
+3. **Frontend (Vercel)**:
+   - Root directory `frontend`, framework preset `Vite`, build `npm run build`, output `dist`.
+   - Set `VITE_API_BASE_URL=https://<your-render-domain>/api` before building.
+   - SPA deep-link rewrites are included via [frontend/vercel.json](./frontend/vercel.json) and [frontend/public/_redirects](./frontend/public/_redirects).
 
 ---
 
@@ -227,5 +231,5 @@ npm run build
 
 ## Submission Status
 
-- **Completed**: Phases 1–7 & Phase 9 (Architecture, Database Integration, Auth/OAuth, Event Management, Transactional Booking & Cancellation, Responsive Discovery UI, Booking Confirmation & QR/PDF Tickets, Admin Dashboard/Analytics, Security Hardening, Performance Code Splitting, Deployment Configs).
-- **Pending Manual Artifacts**: `prompts/` and `screenshots/` currently contain `.gitkeep` only — export AI conversation transcripts into `prompts/` and capture UI screenshots into `screenshots/` before final repository push.
+- **Completed**: Phases 1–7, AI prompt documentation (`prompts/`), Render/Vercel deployment guide (`DEPLOYMENT.md`), and verification suite.
+- **Pending Manual Artifacts**: `screenshots/` currently contains `.gitkeep` only — capture UI screenshots into `screenshots/` before final repository push.
