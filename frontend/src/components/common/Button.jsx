@@ -1,8 +1,10 @@
+import { Loader2 } from "lucide-react";
+
 const VARIANT_CLASSES = {
   primary:
-    "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm",
+    "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs",
   secondary:
-    "bg-[var(--premiere)] text-white hover:opacity-95 shadow-sm",
+    "bg-[var(--premiere)] text-white hover:opacity-95 shadow-xs",
   outline:
     "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--primary)] hover:text-[var(--primary)]",
   ghost:
@@ -36,12 +38,7 @@ function Button({
       className={`inline-flex items-center justify-center gap-2 rounded-md font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${variantStyle} ${sizeStyle} ${className}`}
       {...rest}
     >
-      {loading ? (
-        <span
-          aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-        />
-      ) : null}
+      {loading ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
       {children}
     </button>
   );

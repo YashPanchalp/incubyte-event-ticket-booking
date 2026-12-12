@@ -1,7 +1,9 @@
+import { Loader2 } from "lucide-react";
+
 const SPINNER_SIZES = {
-  sm: "h-5 w-5 border-2",
-  md: "h-8 w-8 border-[3px]",
-  lg: "h-11 w-11 border-4"
+  sm: "h-5 w-5",
+  md: "h-8 w-8",
+  lg: "h-11 w-11"
 };
 
 function Loader({
@@ -20,9 +22,9 @@ function Loader({
         fullPage ? "min-h-[60vh] w-full" : "py-8"
       } ${className}`}
     >
-      <span
+      <Loader2
         aria-hidden="true"
-        className={`animate-spin rounded-full border-[var(--border)] border-t-[var(--primary)] ${spinnerSize}`}
+        className={`animate-spin text-[var(--primary)] ${spinnerSize}`}
       />
       {label ? (
         <span className="text-sm font-medium text-[var(--text-secondary)]">
