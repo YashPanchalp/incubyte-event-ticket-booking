@@ -1,20 +1,23 @@
 import mongoose from "mongoose";
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const userSchema = new mongoose.Schema(
     {
         name: {
             type: String,
             required: true,
             trim: true,
-            minlength: 2
+            minlength: 2,
+            maxlength: 100
         },
 
         email: {
             type: String,
             required: true,
-            unique: true,
             lowercase: true,
-            trim: true
+            trim: true,
+            match: [EMAIL_REGEX, "Please provide a valid email address"]
         },
 
         password: {
@@ -35,10 +38,7 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-userSchema.index(
-    { email: 1 },
-    { unique: true }
-);
+userSchema.index({ email: 1 }, { unique: true });
 
 const User = mongoose.model("User", userSchema);
 

@@ -32,7 +32,13 @@ const bookingSchema = new mongoose.Schema(
 
         bookedAt: {
             type: Date,
+            required: true,
             default: Date.now
+        },
+
+        cancelledAt: {
+            type: Date,
+            default: null
         },
 
         status: {
@@ -46,15 +52,8 @@ const bookingSchema = new mongoose.Schema(
     }
 );
 
-bookingSchema.index({
-    user: 1,
-    bookedAt: -1
-});
-
-bookingSchema.index({
-    event: 1,
-    status: 1
-});
+bookingSchema.index({ user: 1, bookedAt: -1 });
+bookingSchema.index({ event: 1, status: 1 });
 
 const Booking = mongoose.model("Booking", bookingSchema);
 

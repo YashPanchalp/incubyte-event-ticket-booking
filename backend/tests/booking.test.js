@@ -9,13 +9,38 @@ describe("Booking Model", () => {
         totalPrice: 1000
     };
 
-    it("should create a valid booking", async () => {
+    it("should create a valid booking with default status and timestamp", async () => {
         const booking = new Booking(validBooking);
 
         await expect(booking.validate()).resolves.toBeUndefined();
 
         expect(booking.status).toBe("confirmed");
+        expect(booking.bookedAt).toBeInstanceOf(Date);
+        expect(booking.cancelledAt).toBeNull();
     });
+
+    it("should accept cancelled status and zero totalPrice for free events", async () => {
+        const booking = new Booking({
+            ...validBooking,
+            totalPrice: 0,
+            status: "cancelled"
+        });
+
+        await expect(booking.validate()).resolves.toBeUndefined();
+        expect(booking.status).toBe("cancelled");
+    });
+
+    it.each(["user", "event", "tickets", "totalPrice"])(
+        "should reject missing required field %s",
+        async (field) => {
+            const booking = new Booking({
+                ...validBooking,
+                [field]: undefined
+            });
+
+            await expect(booking.validate()).rejects.toThrow();
+        }
+    );
 
     it("should reject zero tickets", async () => {
         const booking = new Booking({

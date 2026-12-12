@@ -5,7 +5,6 @@ const eventSchema = new mongoose.Schema(
         eventCode: {
             type: String,
             required: true,
-            unique: true,
             trim: true,
             uppercase: true
         },
@@ -13,7 +12,9 @@ const eventSchema = new mongoose.Schema(
         name: {
             type: String,
             required: true,
-            trim: true
+            trim: true,
+            minlength: 2,
+            maxlength: 150
         },
 
         venue: {
@@ -25,12 +26,7 @@ const eventSchema = new mongoose.Schema(
         category: {
             type: String,
             required: true,
-            enum: [
-                "concert",
-                "conference",
-                "sports",
-                "theatre"
-            ]
+            enum: ["concert", "conference", "sports", "theatre"]
         },
 
         dateTime: {
@@ -59,15 +55,9 @@ const eventSchema = new mongoose.Schema(
     }
 );
 
-eventSchema.index(
-    { eventCode: 1 },
-    { unique: true }
-);
-
-eventSchema.index({
-    dateTime: 1,
-    category: 1
-});
+eventSchema.index({ eventCode: 1 }, { unique: true });
+eventSchema.index({ category: 1, dateTime: 1 });
+eventSchema.index({ dateTime: 1 });
 
 const Event = mongoose.model("Event", eventSchema);
 
