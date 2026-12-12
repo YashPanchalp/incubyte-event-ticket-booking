@@ -1,36 +1,48 @@
+import { Suspense, lazy } from "react";
 import { Route, Routes } from "react-router-dom";
 import AuthProvider from "./context/AuthContext.jsx";
 import LocationProvider from "./context/LocationContext.jsx";
 import MainLayout from "./layouts/MainLayout.jsx";
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
+import Loader from "./components/common/Loader.jsx";
 import Home from "./pages/Home.jsx";
 import CategoryEvents from "./pages/CategoryEvents.jsx";
 import SearchResultsPage from "./pages/SearchResultsPage.jsx";
 import EventDetails from "./pages/EventDetails.jsx";
-import BookingPage from "./pages/BookingPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import GoogleCallbackPage from "./pages/GoogleCallbackPage.jsx";
-import MyAccount from "./pages/MyAccount.jsx";
-import MyBookings from "./pages/MyBookings.jsx";
-import BookingSuccess from "./pages/booking/BookingSuccess.jsx";
-import AdminLayout from "./layouts/AdminLayout.jsx";
-import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
-import AdminEvents from "./pages/admin/AdminEvents.jsx";
-import CreateEvent from "./pages/admin/CreateEvent.jsx";
-import EditEvent from "./pages/admin/EditEvent.jsx";
-import AdminBookings from "./pages/admin/AdminBookings.jsx";
-import AdminUsers from "./pages/admin/AdminUsers.jsx";
-import AdminAnalytics from "./pages/admin/AdminAnalytics.jsx";
-import TicketCheckIn from "./pages/admin/TicketCheckIn.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import PlaceholderPage from "./components/common/PlaceholderPage.jsx";
+
+const BookingPage = lazy(() => import("./pages/BookingPage.jsx"));
+const MyAccount = lazy(() => import("./pages/MyAccount.jsx"));
+const MyBookings = lazy(() => import("./pages/MyBookings.jsx"));
+const BookingSuccess = lazy(() => import("./pages/booking/BookingSuccess.jsx"));
+const AdminLayout = lazy(() => import("./layouts/AdminLayout.jsx"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard.jsx"));
+const AdminEvents = lazy(() => import("./pages/admin/AdminEvents.jsx"));
+const CreateEvent = lazy(() => import("./pages/admin/CreateEvent.jsx"));
+const EditEvent = lazy(() => import("./pages/admin/EditEvent.jsx"));
+const AdminBookings = lazy(() => import("./pages/admin/AdminBookings.jsx"));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers.jsx"));
+const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics.jsx"));
+const TicketCheckIn = lazy(() => import("./pages/admin/TicketCheckIn.jsx"));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[45vh] items-center justify-center">
+      <Loader size="lg" />
+    </div>
+  );
+}
 
 function App() {
   return (
     <AuthProvider>
       <LocationProvider>
-        <Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
           <Route element={<MainLayout />}>
             <Route index element={<Home />} />
             <Route path="/search" element={<SearchResultsPage />} />
@@ -131,9 +143,11 @@ function App() {
               element={
                 <PlaceholderPage
                   title="Offers & Deals"
-                  subtitle="Promotional event offers"
-                  routeLabel="/offers"
-                  description="Offers placeholder page connected from the secondary navigation bar."
+                  subtitle="Seasonal discounts and bank partner perks"
+                  routeLabel="StagePass Perks"
+                  description="Explore upcoming concerts, comedy nights, and live shows across India with transparent seat pricing and instant digital QR passes."
+                  primaryActionLabel="Explore Live Events"
+                  primaryActionTo="/search"
                 />
               }
             />
@@ -141,10 +155,12 @@ function App() {
               path="/gift-cards"
               element={
                 <PlaceholderPage
-                  title="Gift Cards"
-                  subtitle="Event gift passes"
-                  routeLabel="/gift-cards"
-                  description="Gift cards placeholder page connected from the secondary navigation bar."
+                  title="StagePass E-Gift Cards"
+                  subtitle="Share live experiences with friends and family"
+                  routeLabel="Digital Gifting"
+                  description="Gift memorable live concerts, theatre plays, and sporting moments. Browse available events now or view your existing event passes."
+                  primaryActionLabel="Browse Upcoming Events"
+                  primaryActionTo="/search"
                 />
               }
             />
@@ -175,7 +191,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-        </Routes>
+          </Routes>
+        </Suspense>
       </LocationProvider>
     </AuthProvider>
   );

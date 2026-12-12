@@ -50,6 +50,8 @@ function EventTable({
                       <img
                         src={evt.posterUrl}
                         alt={evt.name}
+                        loading="lazy"
+                        decoding="async"
                         className="h-11 w-9 shrink-0 rounded object-cover"
                       />
                     ) : (

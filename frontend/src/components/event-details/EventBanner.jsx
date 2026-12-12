@@ -32,6 +32,7 @@ function EventBanner({ event }) {
         <img
           src={imageUrl}
           alt={event.name}
+          decoding="async"
           onError={() => setImageError(true)}
           className="h-full w-full object-cover"
         />

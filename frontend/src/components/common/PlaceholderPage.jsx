@@ -16,7 +16,7 @@ function PlaceholderPage({
 
       <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xs sm:p-8">
         <span className="inline-block rounded bg-[var(--navigation)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-          Route: {routeLabel}
+          {routeLabel}
         </span>
 
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
