@@ -17,11 +17,11 @@ export const DEFAULT_CITIES = [
 
 export const SECONDARY_NAV_LEFT = [
   { label: "Events", to: "/search", category: "all" },
-  { label: "Music", to: "/search?category=concert", category: "concert" },
-  { label: "Comedy", to: "/search?category=theatre&q=Comedy", category: "comedy" },
-  { label: "Sports", to: "/search?category=sports", category: "sports" },
-  { label: "Theatre", to: "/search?category=theatre", category: "theatre" },
-  { label: "Activities", to: "/search?category=conference", category: "conference" }
+  { label: "Music", to: "/category/music", category: "music" },
+  { label: "Comedy", to: "/category/comedy", category: "comedy" },
+  { label: "Sports", to: "/category/outdoor", category: "outdoor" },
+  { label: "Theatre", to: "/category/theatre", category: "theatre" },
+  { label: "Activities", to: "/category/workshops", category: "workshops" }
 ];
 
 export const SECONDARY_NAV_RIGHT = [

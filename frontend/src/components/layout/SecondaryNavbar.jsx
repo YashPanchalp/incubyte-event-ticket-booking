@@ -3,9 +3,6 @@ import { SECONDARY_NAV_LEFT, SECONDARY_NAV_RIGHT } from "../../utils/navigation.
 
 function SecondaryNavbar() {
   const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  const currentCategory = params.get("category") || "all";
-  const currentQuery = (params.get("q") || "").toLowerCase();
 
   return (
     <nav
@@ -15,22 +12,10 @@ function SecondaryNavbar() {
       <div className="app-container flex h-10 items-center justify-between gap-4 overflow-x-auto">
         <div className="flex items-center gap-4 whitespace-nowrap md:gap-5">
           {SECONDARY_NAV_LEFT.map((item) => {
-            const isSearchRoute = location.pathname === "/search";
-            let isActive = false;
-
-            if (isSearchRoute) {
-              if (item.category === "comedy") {
-                isActive =
-                  currentCategory === "theatre" && currentQuery === "comedy";
-              } else if (item.category === "theatre") {
-                isActive =
-                  currentCategory === "theatre" && currentQuery !== "comedy";
-              } else if (item.category === "all") {
-                isActive = currentCategory === "all" && !currentQuery;
-              } else {
-                isActive = currentCategory === item.category;
-              }
-            }
+            const isActive =
+              location.pathname === item.to ||
+              (item.category !== "all" &&
+                location.pathname === `/category/${item.category}`);
 
             return (
               <Link

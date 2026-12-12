@@ -28,48 +28,94 @@ export const CATEGORY_POSTER_PALETTES = {
   }
 };
 
-export const LIVE_CATEGORY_CARDS = [
-  {
-    id: "comedy-shows",
+export const isComedyEvent = (event) =>
+  event?.category === "theatre" &&
+  /comedy|improv|standup/i.test(event?.name || "");
+
+export const isOutdoorEvent = (event) =>
+  event?.category === "sports" ||
+  /ground|stadium|garden|marathon|bandstand|arena/i.test(event?.venue || "");
+
+export const CATEGORY_ROUTE_CONFIG = {
+  comedy: {
+    slug: "comedy",
     title: "Comedy Shows",
-    subtitle: "Standup & Stage Laughs",
-    to: "/search?category=theatre&q=Comedy",
-    accent: "#E84D68",
-    surface: "#3B264A"
+    subtitle: "Standup specials, improv nights & stage comedy",
+    backendCategory: "theatre",
+    matcher: isComedyEvent,
+    to: "/category/comedy",
+    imageUrl: "/assets/categories/comedy.svg",
+    surface: "#5A2B7A"
   },
-  {
-    id: "amusement-parks",
-    title: "Amusement Parks",
-    subtitle: "Outdoor & Stadium Thrills",
-    to: "/search?category=sports",
-    accent: "#159447",
-    surface: "#1E3A5F"
+  amusement: {
+    slug: "amusement",
+    title: "Amusement Park",
+    subtitle: "Stadium thrills, marathons & arena experiences",
+    backendCategory: "sports",
+    matcher: (event) => event?.category === "sports",
+    to: "/category/amusement",
+    imageUrl: "/assets/categories/amusement.svg",
+    surface: "#1E5F9E"
   },
-  {
-    id: "theatre-shows",
+  theatre: {
+    slug: "theatre",
     title: "Theatre Shows",
-    subtitle: "Plays & Musicals",
-    to: "/search?category=theatre",
-    accent: "#D93D59",
+    subtitle: "Stage plays, musicals & live drama",
+    backendCategory: "theatre",
+    matcher: (event) => event?.category === "theatre",
+    to: "/category/theatre",
+    imageUrl: "/assets/categories/theatre.svg",
+    surface: "#1B5B8C"
+  },
+  music: {
+    slug: "music",
+    title: "Music Shows",
+    subtitle: "Concerts, live tours & acoustic nights",
+    backendCategory: "concert",
+    matcher: (event) => event?.category === "concert",
+    to: "/category/music",
+    imageUrl: "/assets/categories/music.svg",
     surface: "#2C314A"
   },
-  {
-    id: "music-shows",
-    title: "Music Shows",
-    subtitle: "Concerts & Acoustic Nights",
-    to: "/search?category=concert",
-    accent: "#E84D68",
-    surface: "#4A233A"
-  },
-  {
-    id: "workshops-more",
+  workshops: {
+    slug: "workshops",
     title: "Workshops & More",
-    subtitle: "Conferences & Tech Summits",
-    to: "/search?category=conference",
-    accent: "#3B82F6",
-    surface: "#24344D"
+    subtitle: "Tech summits, workshops & builder conferences",
+    backendCategory: "conference",
+    matcher: (event) => event?.category === "conference",
+    to: "/category/workshops",
+    imageUrl: "/assets/categories/workshops.svg",
+    surface: "#C94A4A"
+  },
+  outdoor: {
+    slug: "outdoor",
+    title: "Outdoor Events",
+    subtitle: "Open-air concerts, stadium clashes & night marathons",
+    backendCategory: undefined,
+    matcher: isOutdoorEvent,
+    to: "/category/outdoor",
+    imageUrl: "/assets/categories/amusement.svg",
+    surface: "#1D352B"
   }
+};
+
+export const LIVE_CATEGORY_CARDS = [
+  CATEGORY_ROUTE_CONFIG.comedy,
+  CATEGORY_ROUTE_CONFIG.amusement,
+  CATEGORY_ROUTE_CONFIG.theatre,
+  CATEGORY_ROUTE_CONFIG.music,
+  CATEGORY_ROUTE_CONFIG.workshops
 ];
+
+export const computeCategoryCounts = (events = []) => {
+  const counts = {};
+
+  for (const card of LIVE_CATEGORY_CARDS) {
+    counts[card.slug] = events.filter((item) => card.matcher(item)).length;
+  }
+
+  return counts;
+};
 
 export const formatShortEventDate = (dateValue) => {
   if (!dateValue) return "Date TBA";
@@ -124,6 +170,30 @@ export const prioritizeCityEvents = (events = [], city = "") => {
   });
 };
 
+export const sortEvents = (events = [], sortBy = "date-asc") => {
+  const copy = [...events];
+
+  switch (sortBy) {
+    case "date-desc":
+      return copy.sort(
+        (a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()
+      );
+    case "price-asc":
+      return copy.sort(
+        (a, b) => Number(a.ticketPrice || 0) - Number(b.ticketPrice || 0)
+      );
+    case "price-desc":
+      return copy.sort(
+        (a, b) => Number(b.ticketPrice || 0) - Number(a.ticketPrice || 0)
+      );
+    case "date-asc":
+    default:
+      return copy.sort(
+        (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime()
+      );
+  }
+};
+
 export const deriveHomepageSections = (events = [], selectedCity = "") => {
   const ordered = prioritizeCityEvents(events, selectedCity);
 
@@ -138,11 +208,7 @@ export const deriveHomepageSections = (events = [], selectedCity = "") => {
     .slice(0, 10);
 
   const musicEvents = ordered.filter((item) => item.category === "concert");
-  const outdoorEvents = ordered.filter(
-    (item) =>
-      item.category === "sports" ||
-      /ground|stadium|garden|marathon|bandstand|arena/i.test(item.venue || "")
-  );
+  const outdoorEvents = ordered.filter(isOutdoorEvent);
   const conferenceEvents = ordered.filter(
     (item) => item.category === "conference"
   );

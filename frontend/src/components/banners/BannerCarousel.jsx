@@ -12,7 +12,7 @@ const DEFAULT_BANNERS = [
     ctaLabel: "Book Music Concerts",
     dateLabel: "Upcoming Weekends",
     locationLabel: "Multi-City Venues",
-    to: "/search?category=concert",
+    to: "/category/music",
     bgColor: "#2C314A",
     accentColor: "#E84D68"
   },
@@ -25,7 +25,7 @@ const DEFAULT_BANNERS = [
     ctaLabel: "Explore Sports Events",
     dateLabel: "This Month",
     locationLabel: "Ahmedabad • Vadodara • Mumbai",
-    to: "/search?category=sports",
+    to: "/category/outdoor",
     bgColor: "#1E3246",
     accentColor: "#159447"
   },
@@ -35,10 +35,10 @@ const DEFAULT_BANNERS = [
     title: "Tech Summits, Workshops & Grand Theatre",
     subtitle:
       "Discover builder conferences, contemporary plays, and comedy specials curated for your weekend.",
-    ctaLabel: "Discover All Events",
+    ctaLabel: "Discover Workshops & Summits",
     dateLabel: "Open Registrations",
     locationLabel: "Auditoriums & Convention Halls",
-    to: "/search",
+    to: "/category/workshops",
     bgColor: "#3A253B",
     accentColor: "#E84D68"
   }

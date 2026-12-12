@@ -1,14 +1,12 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import BannerCarousel from "../components/banners/BannerCarousel.jsx";
-import EventCategoryCard from "../components/events/EventCategoryCard.jsx";
+import CategorySection from "../components/categories/CategorySection.jsx";
 import EventSection from "../components/events/EventSection.jsx";
+import FeaturedSection from "../components/featured/FeaturedSection.jsx";
 import useEvents from "../hooks/useEvents.js";
 import useLocationContext from "../hooks/useLocationContext.js";
-import {
-  LIVE_CATEGORY_CARDS,
-  deriveHomepageSections
-} from "../utils/eventHelpers.js";
+import { deriveHomepageSections } from "../utils/eventHelpers.js";
 
 function Home() {
   const navigate = useNavigate();
@@ -47,49 +45,31 @@ function Home() {
       />
 
       {/* 3. The Best Of Live Events category cards */}
-      <section aria-label="Best of live event categories" className="py-5 sm:py-6">
-        <div className="app-container">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-[22px]">
-              The Best Of Live Events
-            </h2>
-          </div>
-
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1 sm:gap-5">
-            {LIVE_CATEGORY_CARDS.map((category) => (
-              <div
-                key={category.id}
-                className="w-[56%] shrink-0 snap-start sm:w-[calc((100%-32px)/3)] md:w-[calc((100%-48px)/4)] lg:w-[calc((100%-80px)/5)]"
-              >
-                <EventCategoryCard category={category} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Featured Experiences (Premiere-inspired dark navy section) */}
-      <EventSection
-        variant="featured"
-        featuredEyebrow="FEATURED"
-        featuredCaption="Spotlight live experiences, tours & signature evenings"
-        title="Featured Experiences"
-        subtitle="Top upcoming shows across major venues"
-        events={sections.featured}
+      <CategorySection
+        title="The Best Of Live Events"
+        events={events}
         loading={loading}
-        error={null}
-        seeAllTo="/search"
-        emptyMessage="Featured experiences will appear once upcoming events are loaded."
       />
 
-      {/* 5. Music Events */}
+      {/* 4. Featured Experiences (Dark #2C314A Premiere-inspired section) */}
+      <FeaturedSection
+        title="Featured Experiences"
+        subtitle="Spotlight concerts, stage plays & upcoming shows"
+        eyebrow="FEATURED"
+        caption="Curated live experiences across top venues"
+        events={sections.featured}
+        loading={loading}
+        seeAllTo="/search"
+      />
+
+      {/* 5. Your Music Studio (Music Events) */}
       <EventSection
-        title="Music Events"
+        title="Your Music Studio"
         subtitle="Concerts, live tours & acoustic nights"
         events={sections.musicEvents}
         loading={loading}
         error={null}
-        seeAllTo="/search?category=concert"
+        seeAllTo="/category/music"
         emptyMessage="No upcoming music concerts available."
       />
 
@@ -100,20 +80,20 @@ function Home() {
         events={sections.outdoorEvents}
         loading={loading}
         error={null}
-        seeAllTo="/search?category=sports"
+        seeAllTo="/category/outdoor"
         emptyMessage="No upcoming outdoor events available."
       />
 
       {/* 7. Additional supported backend categories */}
       {(loading || sections.conferenceEvents.length > 0) && (
         <EventSection
-          title="Conferences & Tech Summits"
-          subtitle="Workshops, product forums & builder meetups"
+          title="Workshops & Conferences"
+          subtitle="Tech summits, product forums & builder meetups"
           events={sections.conferenceEvents}
           loading={loading}
           error={null}
-          seeAllTo="/search?category=conference"
-          emptyMessage="No upcoming conferences available."
+          seeAllTo="/category/workshops"
+          emptyMessage="No upcoming workshops or conferences available."
         />
       )}
 
@@ -124,7 +104,7 @@ function Home() {
           events={sections.theatreEvents}
           loading={loading}
           error={null}
-          seeAllTo="/search?category=theatre"
+          seeAllTo="/category/theatre"
           emptyMessage="No upcoming theatre shows available."
         />
       )}
