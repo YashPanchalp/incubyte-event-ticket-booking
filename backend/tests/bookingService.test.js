@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import Event from "../src/models/Event.js";
 import Booking from "../src/models/Booking.js";
 import {
+    bookTickets,
     createBooking,
     getUserBookings,
     getBookingById,
@@ -22,6 +23,99 @@ describe("Booking Service", () => {
 
     beforeEach(() => {
         vi.restoreAllMocks();
+    });
+
+    describe("bookTickets", () => {
+        it("should reject invalid eventId with 400 without starting a session", async () => {
+            const sessionSpy = vi.spyOn(mongoose, "startSession");
+
+            await expect(bookTickets("bad-id", userId, 2)).rejects.toMatchObject({
+                statusCode: 400,
+                message: "Invalid event ID"
+            });
+
+            expect(sessionSpy).not.toHaveBeenCalled();
+        });
+
+        it("should reject non-positive or fractional tickets with 400", async () => {
+            const sessionSpy = vi.spyOn(mongoose, "startSession");
+
+            await expect(bookTickets(eventId, userId, 0)).rejects.toMatchObject({
+                statusCode: 400
+            });
+            await expect(bookTickets(eventId, userId, 1.5)).rejects.toMatchObject({
+                statusCode: 400
+            });
+
+            expect(sessionSpy).not.toHaveBeenCalled();
+        });
+
+        it("should atomically decrease seats, calculate totalPrice, and create Booking in a transaction", async () => {
+            const mockSession = buildMockSession();
+            vi.spyOn(mongoose, "startSession").mockResolvedValue(mockSession);
+
+            const updatedEvent = {
+                _id: eventId,
+                ticketPrice: 499.99,
+                seatsAvailable: 8
+            };
+            const createdBooking = {
+                _id: bookingId,
+                user: userId,
+                event: eventId,
+                tickets: 2,
+                totalPrice: 999.98,
+                status: "confirmed"
+            };
+
+            const updateSpy = vi
+                .spyOn(Event, "findOneAndUpdate")
+                .mockResolvedValue(updatedEvent);
+            const createSpy = vi
+                .spyOn(Booking, "create")
+                .mockResolvedValue([createdBooking]);
+
+            const result = await bookTickets(eventId, userId, 2);
+
+            expect(updateSpy).toHaveBeenCalledWith(
+                {
+                    _id: eventId,
+                    dateTime: { $gt: expect.any(Date) },
+                    seatsAvailable: { $gte: 2 }
+                },
+                { $inc: { seatsAvailable: -2 } },
+                { returnDocument: "after", session: mockSession }
+            );
+            expect(createSpy).toHaveBeenCalledWith(
+                [
+                    {
+                        user: userId,
+                        event: eventId,
+                        tickets: 2,
+                        totalPrice: 999.98,
+                        status: "confirmed"
+                    }
+                ],
+                { session: mockSession }
+            );
+            expect(mockSession.endSession).toHaveBeenCalled();
+            expect(result).toEqual(createdBooking);
+        });
+
+        it("should abort transaction and end session if Booking.create fails", async () => {
+            const mockSession = buildMockSession();
+            vi.spyOn(mongoose, "startSession").mockResolvedValue(mockSession);
+            vi.spyOn(Event, "findOneAndUpdate").mockResolvedValue({
+                _id: eventId,
+                ticketPrice: 500,
+                seatsAvailable: 5
+            });
+            vi.spyOn(Booking, "create").mockRejectedValue(new Error("Write failed"));
+
+            await expect(bookTickets(eventId, userId, 2)).rejects.toThrow("Write failed");
+            expect(mockSession.withTransaction).toHaveBeenCalledTimes(1);
+            expect(mockSession.endSession).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe("createBooking", () => {

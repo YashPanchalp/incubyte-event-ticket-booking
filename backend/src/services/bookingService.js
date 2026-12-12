@@ -49,12 +49,17 @@ const runInTransaction = async (work) => {
     }
 };
 
-const createBooking = async (userId, { eventId, tickets }) => {
+const bookTickets = async (eventId, userId, tickets) => {
     assertValidObjectId(eventId, "event");
+
+    if (!Number.isInteger(tickets) || tickets < 1) {
+        throw createHttpError(400, "Tickets must be a positive whole number");
+    }
 
     return runInTransaction(async (session) => {
         const now = new Date();
 
+        // Atomically verify upcoming event + seat capacity and reserve seats under MongoDB write lock.
         const updatedEvent = await Event.findOneAndUpdate(
             {
                 _id: eventId,
@@ -85,7 +90,7 @@ const createBooking = async (userId, { eventId, tickets }) => {
             [
                 {
                     user: userId,
-                    event: eventId,
+                    event: updatedEvent._id || eventId,
                     tickets,
                     totalPrice,
                     status: "confirmed"
@@ -97,6 +102,9 @@ const createBooking = async (userId, { eventId, tickets }) => {
         return booking;
     });
 };
+
+const createBooking = (userId, { eventId, tickets }) =>
+    bookTickets(eventId, userId, tickets);
 
 const getUserBookings = async (userId, { page = 1, limit = 10, status } = {}) => {
     const pagination = normalizePagination(page, limit);
@@ -189,6 +197,7 @@ const cancelBooking = async (bookingId, requester) => {
 };
 
 export {
+    bookTickets,
     createBooking,
     getUserBookings,
     getBookingById,
