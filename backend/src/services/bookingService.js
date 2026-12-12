@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Event from "../models/Event.js";
 import createHttpError from "../utils/createHttpError.js";
+import runInTransaction from "../utils/transaction.js";
 
 const assertValidObjectId = (id, label) => {
     if (!mongoose.isValidObjectId(id)) {
@@ -41,20 +42,6 @@ const normalizePagination = (page = 1, limit = 10) => {
         limit: safeLimit,
         skip: (safePage - 1) * safeLimit
     };
-};
-
-const runInTransaction = async (work) => {
-    const session = await mongoose.startSession();
-
-    try {
-        let result;
-        await session.withTransaction(async () => {
-            result = await work(session);
-        });
-        return result;
-    } finally {
-        await session.endSession();
-    }
 };
 
 const bookTickets = async (eventId, userId, tickets) => {

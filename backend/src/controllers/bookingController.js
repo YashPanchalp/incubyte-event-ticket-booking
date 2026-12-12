@@ -1,13 +1,17 @@
 import {
-    createBooking,
+    bookTickets,
     getUserBookings,
     getBookingById,
     cancelBooking
 } from "../services/bookingService.js";
 
-const create = async (req, res, next) => {
+const book = async (req, res, next) => {
     try {
-        const booking = await createBooking(req.user._id, req.body);
+        const booking = await bookTickets(
+            req.params.id,
+            req.user._id,
+            req.body.tickets
+        );
 
         return res.status(201).json({
             success: true,
@@ -64,7 +68,7 @@ const cancel = async (req, res, next) => {
 };
 
 export {
-    create,
+    book,
     getMyBookings,
     getById,
     cancel
