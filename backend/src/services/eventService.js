@@ -1,53 +1,93 @@
+import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Booking from "../models/Booking.js";
+import createHttpError from "../utils/createHttpError.js";
+
+const assertValidObjectId = (id) => {
+    if (!mongoose.isValidObjectId(id)) {
+        throw createHttpError(400, "Invalid event ID");
+    }
+};
+
+const normalizePagination = (page = 1, limit = 10) => {
+    const parsedPage = Number(page);
+    const parsedLimit = Number(limit);
+
+    const safePage = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+    const safeLimit =
+        Number.isInteger(parsedLimit) && parsedLimit >= 1 && parsedLimit <= 100
+            ? parsedLimit
+            : 10;
+
+    return {
+        page: safePage,
+        limit: safeLimit,
+        skip: (safePage - 1) * safeLimit
+    };
+};
+
+const formatPaginatedEvents = (events, total, pagination) => ({
+    events,
+    pagination: {
+        total,
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit)
+    }
+});
+
+const escapeRegex = (value) => {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+};
+
+const normalizeEndDate = (endDate) => {
+    const parsed = new Date(endDate);
+    const isMidnightUtc =
+        parsed.getUTCHours() === 0 &&
+        parsed.getUTCMinutes() === 0 &&
+        parsed.getUTCSeconds() === 0 &&
+        parsed.getUTCMilliseconds() === 0;
+
+    if (isMidnightUtc) {
+        parsed.setUTCHours(23, 59, 59, 999);
+    }
+
+    return parsed;
+};
 
 const createEvent = async (eventData) => {
     try {
         return await Event.create(eventData);
     } catch (error) {
         if (error.code === 11000) {
-            const duplicateError = new Error(
-                "Event code already exists"
-            );
+            throw createHttpError(409, "Event code already exists");
+        }
 
-            duplicateError.statusCode = 409;
-            throw duplicateError;
+        if (error.name === "ValidationError") {
+            throw createHttpError(400, error.message);
         }
 
         throw error;
     }
 };
 
-const getUpcomingEvents = async ({ page = 1, limit = 10 }) => {
-    const now = new Date();
-
-    const skip = (page - 1) * limit;
-
-    const filter = {
-        dateTime: { $gt: now }
-    };
+const getUpcomingEvents = async ({ page = 1, limit = 10 } = {}) => {
+    const pagination = normalizePagination(page, limit);
+    const filter = { dateTime: { $gt: new Date() } };
 
     const [events, total] = await Promise.all([
         Event.find(filter)
             .sort({ dateTime: 1 })
-            .skip(skip)
-            .limit(limit),
-
+            .skip(pagination.skip)
+            .limit(pagination.limit)
+            .lean(),
         Event.countDocuments(filter)
     ]);
 
-    return {
-        events,
-        pagination: {
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
-        }
-    };
+    return formatPaginatedEvents(events, total, pagination);
 };
 
-const searchEvents = async (filters) => {
+const searchEvents = async (filters = {}) => {
     const {
         name,
         venue,
@@ -60,9 +100,8 @@ const searchEvents = async (filters) => {
         limit
     } = filters;
 
-    const query = {
-        dateTime: { $gt: new Date() }
-    };
+    const pagination = normalizePagination(page, limit);
+    const query = { dateTime: { $gt: new Date() } };
 
     if (name) {
         query.name = {
@@ -83,72 +122,71 @@ const searchEvents = async (filters) => {
     }
 
     if (startDate || endDate) {
+        const parsedStart = startDate ? new Date(startDate) : undefined;
+        const parsedEnd = endDate ? normalizeEndDate(endDate) : undefined;
+
+        if (parsedStart && parsedEnd && parsedStart > parsedEnd) {
+            throw createHttpError(400, "Start date cannot be after end date");
+        }
+
         query.dateTime = {
             ...query.dateTime,
-            ...(startDate && { $gte: startDate }),
-            ...(endDate && {
-                $lte: new Date(
-                    new Date(endDate).setUTCHours(23, 59, 59, 999)
-                )
-            })
+            ...(parsedStart && { $gte: parsedStart }),
+            ...(parsedEnd && { $lte: parsedEnd })
         };
     }
 
     if (minPrice !== undefined || maxPrice !== undefined) {
+        const parsedMin = minPrice !== undefined ? Number(minPrice) : undefined;
+        const parsedMax = maxPrice !== undefined ? Number(maxPrice) : undefined;
+
+        if (parsedMin !== undefined && parsedMax !== undefined && parsedMin > parsedMax) {
+            throw createHttpError(400, "Minimum price cannot exceed maximum price");
+        }
+
         query.ticketPrice = {
-            ...(minPrice !== undefined && { $gte: minPrice }),
-            ...(maxPrice !== undefined && { $lte: maxPrice })
+            ...(parsedMin !== undefined && { $gte: parsedMin }),
+            ...(parsedMax !== undefined && { $lte: parsedMax })
         };
     }
-
-    const skip = (page - 1) * limit;
 
     const [events, total] = await Promise.all([
         Event.find(query)
             .sort({ dateTime: 1 })
-            .skip(skip)
-            .limit(limit),
-
+            .skip(pagination.skip)
+            .limit(pagination.limit)
+            .lean(),
         Event.countDocuments(query)
     ]);
 
-    return {
-        events,
-        pagination: {
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
-        }
-    };
+    return formatPaginatedEvents(events, total, pagination);
 };
 
 const updateEvent = async (eventId, updateData) => {
+    assertValidObjectId(eventId);
+
     try {
         const event = await Event.findByIdAndUpdate(
             eventId,
             updateData,
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         );
 
         if (!event) {
-            const error = new Error("Event not found");
-            error.statusCode = 404;
-            throw error;
+            throw createHttpError(404, "Event not found");
         }
 
         return event;
     } catch (error) {
         if (error.code === 11000) {
-            const duplicateError = new Error(
-                "Event code already exists"
-            );
+            throw createHttpError(409, "Event code already exists");
+        }
 
-            duplicateError.statusCode = 409;
-            throw duplicateError;
+        if (error.name === "ValidationError" || error.name === "CastError") {
+            throw createHttpError(400, error.message);
         }
 
         throw error;
@@ -156,13 +194,7 @@ const updateEvent = async (eventId, updateData) => {
 };
 
 const deleteEvent = async (eventId) => {
-    const event = await Event.findById(eventId);
-
-    if (!event) {
-        const error = new Error("Event not found");
-        error.statusCode = 404;
-        throw error;
-    }
+    assertValidObjectId(eventId);
 
     const activeBookings = await Booking.exists({
         event: eventId,
@@ -170,21 +202,16 @@ const deleteEvent = async (eventId) => {
     });
 
     if (activeBookings) {
-        const error = new Error(
-            "Cannot delete an event with confirmed bookings"
-        );
-
-        error.statusCode = 409;
-        throw error;
+        throw createHttpError(409, "Cannot delete an event with confirmed bookings");
     }
 
-    await event.deleteOne();
+    const event = await Event.findByIdAndDelete(eventId);
+
+    if (!event) {
+        throw createHttpError(404, "Event not found");
+    }
 
     return event;
-};
-
-const escapeRegex = (value) => {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
 
 export {

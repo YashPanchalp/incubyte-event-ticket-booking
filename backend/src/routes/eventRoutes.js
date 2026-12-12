@@ -1,15 +1,14 @@
 import express from "express";
 
 import authenticate from "../middleware/authMiddleware.js";
-
 import authorizeRoles from "../middleware/roleMiddleware.js";
-
 import validate from "../middleware/validate.js";
 
 import {
     createEventSchema,
     updateEventSchema,
-    searchEventSchema
+    searchEventSchema,
+    eventIdParamSchema
 } from "../validators/eventValidator.js";
 
 import {
@@ -36,13 +35,14 @@ router.post(
 // Search must be registered before any /:id route.
 router.get(
     "/search",
-    validate(searchEventSchema),
+    validate(searchEventSchema, "query"),
     search
 );
 
-// Upcoming events.
+// Upcoming events with validated pagination.
 router.get(
     "/",
+    validate(searchEventSchema, "query"),
     getAll
 );
 
@@ -50,6 +50,7 @@ router.get(
 router.put(
     "/:id",
     authorizeRoles("ADMIN"),
+    validate(eventIdParamSchema, "params"),
     validate(updateEventSchema),
     update
 );
@@ -58,6 +59,7 @@ router.put(
 router.delete(
     "/:id",
     authorizeRoles("ADMIN"),
+    validate(eventIdParamSchema, "params"),
     remove
 );
 

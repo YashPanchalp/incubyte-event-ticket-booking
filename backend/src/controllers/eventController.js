@@ -22,7 +22,7 @@ const create = async (req, res, next) => {
 
 const getAll = async (req, res, next) => {
     try {
-        const result = await getUpcomingEvents(req.query);
+        const result = await getUpcomingEvents(req.validatedQuery || req.query);
 
         return res.status(200).json({
             success: true,
@@ -36,7 +36,7 @@ const getAll = async (req, res, next) => {
 
 const search = async (req, res, next) => {
     try {
-        const result = await searchEvents(req.query);
+        const result = await searchEvents(req.validatedQuery || req.query);
 
         return res.status(200).json({
             success: true,
@@ -50,10 +50,7 @@ const search = async (req, res, next) => {
 
 const update = async (req, res, next) => {
     try {
-        const event = await updateEvent(
-            req.params.id,
-            req.body
-        );
+        const event = await updateEvent(req.params.id, req.body);
 
         return res.status(200).json({
             success: true,

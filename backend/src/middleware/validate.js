@@ -1,6 +1,6 @@
-const validate = (schema) => {
+const validate = (schema, source = "body") => {
     return (req, res, next) => {
-        const result = schema.safeParse(req.body);
+        const result = schema.safeParse(req[source]);
 
         if (!result.success) {
             return res.status(400).json({
@@ -13,7 +13,14 @@ const validate = (schema) => {
             });
         }
 
-        req.body = result.data;
+        if (source === "query") {
+            req.validatedQuery = result.data;
+        } else if (source === "params") {
+            Object.assign(req.params, result.data);
+        } else {
+            req.body = result.data;
+        }
+
         next();
     };
 };

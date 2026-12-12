@@ -1,76 +1,96 @@
 import { z } from "zod";
 
-const eventFields = {
-    eventCode: z.string().trim().min(3).max(30).toUpperCase(),
+const EVENT_CATEGORIES = ["concert", "conference", "sports", "theatre"];
 
-    name: z.string().trim().min(3).max(150),
+const emptyStringToUndefined = (value) =>
+    value === "" || value === null ? undefined : value;
+
+const nonBlankDate = z.preprocess(
+    emptyStringToUndefined,
+    z.coerce.date()
+);
+
+const optionalQueryNumber = (schema) =>
+    z.preprocess(emptyStringToUndefined, schema.optional());
+
+const eventFields = {
+    eventCode: z.string().trim().min(3).max(64).toUpperCase(),
+
+    name: z.string().trim().min(2).max(150),
 
     venue: z.string().trim().min(2).max(150),
 
-    category: z.enum([
-        "concert",
-        "conference",
-        "sports",
-        "theatre"
-    ]),
+    category: z.enum(EVENT_CATEGORIES),
 
-    dateTime: z.coerce.date(),
+    dateTime: nonBlankDate,
 
-    ticketPrice: z.coerce.number().finite().min(0),
+    ticketPrice: z.number().finite().min(0),
 
-    seatsAvailable: z.coerce.number()
-        .int()
-        .min(0)
+    seatsAvailable: z.number().int().min(0)
 };
 
-export const createEventSchema = z.object(eventFields);
+export const createEventSchema = z.object({
+    ...eventFields,
+    dateTime: nonBlankDate.refine(
+        (date) => date > new Date(),
+        "Event date and time must be in the future"
+    )
+});
 
-export const updateEventSchema = z.object({
-    eventCode: eventFields.eventCode.optional(),
-    name: eventFields.name.optional(),
-    venue: eventFields.venue.optional(),
-    category: eventFields.category.optional(),
-    dateTime: eventFields.dateTime.optional(),
-    ticketPrice: eventFields.ticketPrice.optional(),
-    seatsAvailable: eventFields.seatsAvailable.optional()
-}).refine(
-    (data) => Object.keys(data).length > 0,
-    { message: "At least one field must be provided" }
-);
+export const updateEventSchema = z
+    .object({
+        eventCode: eventFields.eventCode.optional(),
+        name: eventFields.name.optional(),
+        venue: eventFields.venue.optional(),
+        category: eventFields.category.optional(),
+        dateTime: eventFields.dateTime.optional(),
+        ticketPrice: eventFields.ticketPrice.optional(),
+        seatsAvailable: eventFields.seatsAvailable.optional()
+    })
+    .refine(
+        (data) => Object.keys(data).length > 0,
+        { message: "At least one field must be provided" }
+    );
 
-export const searchEventSchema = z.object({
-    name: z.string().trim().optional(),
-    venue: z.string().trim().optional(),
+export const searchEventSchema = z
+    .object({
+        name: z.string().trim().min(1).optional(),
+        venue: z.string().trim().min(1).optional(),
+        category: z.enum(EVENT_CATEGORIES).optional(),
 
-    category: z.enum([
-        "concert",
-        "conference",
-        "sports",
-        "theatre"
-    ]).optional(),
+        startDate: z.preprocess(emptyStringToUndefined, z.coerce.date().optional()),
+        endDate: z.preprocess(emptyStringToUndefined, z.coerce.date().optional()),
 
-    startDate: z.coerce.date().optional(),
-    endDate: z.coerce.date().optional(),
+        minPrice: optionalQueryNumber(z.coerce.number().finite().min(0)),
+        maxPrice: optionalQueryNumber(z.coerce.number().finite().min(0)),
 
-    minPrice: z.coerce.number().finite().min(0).optional(),
-    maxPrice: z.coerce.number().finite().min(0).optional(),
+        page: z.preprocess(
+            emptyStringToUndefined,
+            z.coerce.number().int().min(1).default(1)
+        ),
+        limit: z.preprocess(
+            emptyStringToUndefined,
+            z.coerce.number().int().min(1).max(100).default(10)
+        )
+    })
+    .refine(
+        (data) => !data.startDate || !data.endDate || data.startDate <= data.endDate,
+        {
+            message: "Start date cannot be after end date",
+            path: ["endDate"]
+        }
+    )
+    .refine(
+        (data) =>
+            data.minPrice === undefined ||
+            data.maxPrice === undefined ||
+            data.minPrice <= data.maxPrice,
+        {
+            message: "Minimum price cannot exceed maximum price",
+            path: ["maxPrice"]
+        }
+    );
 
-    page: z.coerce.number().int().min(1).default(1),
-    limit: z.coerce.number().int().min(1).max(100).default(10)
-}).refine(
-    (data) =>
-        !data.startDate ||
-        !data.endDate ||
-        data.startDate <= data.endDate,
-    {
-        message: "Start date cannot be after end date"
-    }
-).refine(
-    (data) =>
-        data.minPrice === undefined ||
-        data.maxPrice === undefined ||
-        data.minPrice <= data.maxPrice,
-    {
-        message: "Minimum price cannot exceed maximum price"
-    }
-);
+export const eventIdParamSchema = z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid event ID")
+});

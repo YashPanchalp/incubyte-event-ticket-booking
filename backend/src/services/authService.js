@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import User from "../models/User.js";
+import createHttpError from "../utils/createHttpError.js";
 
 // Precomputed valid bcrypt hash used to equalize login timing when a user does not exist.
 const DUMMY_BCRYPT_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO9Y7vM9lQ7sC9e6Z0V5i8wR2xK4yP6aW";
@@ -14,9 +15,7 @@ const registerUser = async ({ name, email, password }) => {
     });
 
     if (existingUser) {
-        const error = new Error("Email already registered");
-        error.statusCode = 409;
-        throw error;
+        throw createHttpError(409, "Email already registered");
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
@@ -37,9 +36,7 @@ const registerUser = async ({ name, email, password }) => {
     } catch (error) {
         // Handles simultaneous registration attempts for the same email.
         if (error.code === 11000) {
-            const duplicateError = new Error("Email already registered");
-            duplicateError.statusCode = 409;
-            throw duplicateError;
+            throw createHttpError(409, "Email already registered");
         }
 
         throw error;
@@ -58,9 +55,7 @@ const loginUser = async ({ email, password }) => {
     );
 
     if (!user || !passwordMatches) {
-        const error = new Error("Invalid email or password");
-        error.statusCode = 401;
-        throw error;
+        throw createHttpError(401, "Invalid email or password");
     }
 
     if (!process.env.JWT_SECRET) {
