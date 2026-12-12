@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { CalendarDays, CheckCircle2, Clock, MapPin, Ticket } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Button from "../common/Button.jsx";
 import PriceSummary from "./PriceSummary.jsx";
+import RazorpayCheckout from "../payments/RazorpayCheckout.jsx";
 import { formatEventPrice } from "../../utils/eventHelpers.js";
 
 function BookingReview({
@@ -18,6 +20,10 @@ function BookingReview({
   onBack,
   onConfirmReservation
 }) {
+  const navigate = useNavigate();
+  const [paymentMessage, setPaymentMessage] = useState("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+
   if (createdBooking) {
     const expiresLabel = createdBooking.expiresAt
       ? new Date(createdBooking.expiresAt).toLocaleTimeString("en-IN", {
@@ -26,6 +32,8 @@ function BookingReview({
           hour12: true
         })
       : null;
+
+    const isPaidBooking = Number(createdBooking.totalPrice) > 0;
 
     return (
       <div className="mx-auto max-w-2xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xs sm:p-8">
@@ -39,7 +47,9 @@ function BookingReview({
               Reservation Hold Created
             </span>
             <h2 className="mt-1.5 text-xl font-bold text-[var(--text-primary)]">
-              Seats Reserved — Ready for Checkout
+              {isPaidBooking
+                ? "Seats Reserved — Complete Payment"
+                : "Free Pass Reserved"}
             </h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Booking ID:{" "}
@@ -76,30 +86,67 @@ function BookingReview({
 
           <div className="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-4 text-xs">
             <p className="font-semibold text-[var(--text-primary)]">
-              Total Reserved ({createdBooking.tickets}{" "}
+              Total Payable ({createdBooking.tickets}{" "}
               {createdBooking.tickets === 1 ? "Ticket" : "Tickets"}):{" "}
               {formatEventPrice(createdBooking.totalPrice)}
             </p>
             <p className="mt-1 text-[var(--text-secondary)]">
-              Payment integration will be added in the next step. Your reservation
-              is safely stored in MongoDB and can also be viewed or cancelled in
-              My Bookings.
+              {isPaidBooking
+                ? "Select a payment method below and click Pay to confirm your booking and generate your QR e-ticket."
+                : "Your complimentary reservation has been saved in My Bookings."}
             </p>
           </div>
+
+          {paymentMessage ? (
+            <div
+              role="alert"
+              className="rounded-md border border-[var(--primary)]/30 bg-[var(--primary)]/10 px-4 py-3 text-xs font-medium text-[var(--primary-hover)]"
+            >
+              {paymentMessage}
+            </div>
+          ) : null}
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/my-bookings">
-            <Button variant="primary" size="md">
-              <Ticket className="h-4 w-4" aria-hidden="true" />
-              <span>View My Bookings</span>
-            </Button>
-          </Link>
-          <Link to="/">
-            <Button variant="outline" size="md">
-              Browse More Events
-            </Button>
-          </Link>
+        <div className="mt-6 space-y-3">
+          {isPaidBooking ? (
+            <RazorpayCheckout
+              booking={createdBooking}
+              eventName={availability?.name}
+              amount={createdBooking.totalPrice}
+              onStatusChange={({ busy }) => setPaymentBusy(busy)}
+              onSuccess={(verifiedResult) => {
+                navigate(`/bookings/${createdBooking._id}/confirmation`, {
+                  replace: true,
+                  state: { verifiedResult }
+                });
+              }}
+              onFailure={({ reason, statusCode }) => {
+                setPaymentMessage(reason);
+                if (statusCode === 409 || statusCode === 410) {
+                  navigate(`/bookings/${createdBooking._id}/payment-failed`, {
+                    replace: true,
+                    state: { reason }
+                  });
+                }
+              }}
+              onDismiss={({ reason }) => setPaymentMessage(reason)}
+              className="w-full"
+            />
+          ) : null}
+
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Link to="/my-bookings">
+              <Button variant="outline" size="md" disabled={paymentBusy}>
+                <Ticket className="h-4 w-4" aria-hidden="true" />
+                <span>View My Bookings</span>
+              </Button>
+            </Link>
+            <Link to="/">
+              <Button variant="ghost" size="md" disabled={paymentBusy}>
+                Browse More Events
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
     );

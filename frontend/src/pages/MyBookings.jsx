@@ -1,21 +1,28 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarDays, Clock, MapPin, Ticket } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarDays, Clock, Download, MapPin, QrCode, Ticket } from "lucide-react";
 import Button from "../components/common/Button.jsx";
 import Loader from "../components/common/Loader.jsx";
 import SectionHeading from "../components/common/SectionHeading.jsx";
+import RazorpayCheckout from "../components/payments/RazorpayCheckout.jsx";
 import {
   cancelBookingById,
   extractBookingError,
   getMyBookings
 } from "../services/bookingService.js";
+import {
+  downloadTicketPdf,
+  extractPaymentError
+} from "../services/paymentService.js";
 import { formatEventPrice, formatShortEventDate } from "../utils/eventHelpers.js";
 
 function MyBookings() {
+  const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [cancellingId, setCancellingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [actionError, setActionError] = useState("");
 
   useEffect(() => {
@@ -66,11 +73,26 @@ function MyBookings() {
     }
   };
 
+  const handleDownloadPdf = async (booking) => {
+    setActionError("");
+    setDownloadingId(booking._id);
+    try {
+      await downloadTicketPdf(
+        booking._id,
+        booking.ticketNumber || `ticket-${booking._id}`
+      );
+    } catch (error) {
+      setActionError(extractPaymentError(error));
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   return (
     <section className="app-container py-8">
       <SectionHeading
         title="My Bookings"
-        subtitle="Your confirmed passes, pending reservations, and cancellations"
+        subtitle="Your confirmed tickets, pending checkouts, and cancellations"
         actionLabel="Explore Events"
         actionTo="/"
         className="mb-6"
@@ -113,6 +135,11 @@ function MyBookings() {
             const isConfirmed = booking.status === "confirmed";
             const isPendingHold =
               isConfirmed && booking.reservationState === "pending";
+            const isPaidTicket =
+              isConfirmed &&
+              booking.paymentStatus === "paid" &&
+              Boolean(booking.ticketNumber);
+            const isRefundPending = booking.paymentStatus === "refund_pending";
 
             return (
               <article
@@ -123,22 +150,31 @@ function MyBookings() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
-                        isPendingHold
+                        isRefundPending
                           ? "bg-amber-100 text-amber-800"
-                          : isConfirmed
-                            ? "bg-[var(--success)]/15 text-[var(--success)]"
-                            : "bg-[var(--navigation)] text-[var(--text-secondary)]"
+                          : isPendingHold
+                            ? "bg-amber-100 text-amber-800"
+                            : isConfirmed
+                              ? "bg-[var(--success)]/15 text-[var(--success)]"
+                              : "bg-[var(--navigation)] text-[var(--text-secondary)]"
                       }`}
                     >
-                      {isPendingHold
-                        ? "Pending Checkout"
-                        : booking.reservationState === "expired"
-                          ? "Expired"
-                          : booking.status}
+                      {isRefundPending
+                        ? "Late Payment — Refund Pending"
+                        : isPendingHold
+                          ? "Pending Checkout"
+                          : booking.reservationState === "expired"
+                            ? "Expired"
+                            : booking.status}
                     </span>
                     {evt.eventCode ? (
                       <span className="font-mono text-xs text-[var(--text-secondary)]">
                         {evt.eventCode}
+                      </span>
+                    ) : null}
+                    {booking.ticketNumber ? (
+                      <span className="rounded bg-[#2C314A] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+                        {booking.ticketNumber}
                       </span>
                     ) : null}
                   </div>
@@ -182,7 +218,7 @@ function MyBookings() {
                   ) : null}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-4">
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
                   <div className="text-right">
                     <p className="inline-flex items-center justify-end gap-1 text-xs text-[var(--text-secondary)]">
                       <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
@@ -195,6 +231,41 @@ function MyBookings() {
                       {formatEventPrice(booking.totalPrice)}
                     </p>
                   </div>
+
+                  {isPaidTicket ? (
+                    <>
+                      <Link to={`/bookings/${booking._id}/confirmation`}>
+                        <Button variant="primary" size="sm">
+                          <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>QR Ticket</span>
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        loading={downloadingId === booking._id}
+                        onClick={() => handleDownloadPdf(booking)}
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>PDF</span>
+                      </Button>
+                    </>
+                  ) : null}
+
+                  {isPendingHold && Number(booking.totalPrice) > 0 ? (
+                    <RazorpayCheckout
+                      booking={booking}
+                      compact
+                      buttonLabel="Pay Now"
+                      size="sm"
+                      onSuccess={(verifiedResult) =>
+                        navigate(`/bookings/${booking._id}/confirmation`, {
+                          state: { verifiedResult }
+                        })
+                      }
+                      onFailure={({ reason }) => setActionError(reason)}
+                    />
+                  ) : null}
 
                   {isConfirmed ? (
                     <Button

@@ -113,6 +113,63 @@ const bookingSchema = new mongoose.Schema(
             type: String,
             enum: ["confirmed", "cancelled"],
             default: "confirmed"
+        },
+
+        paymentMethod: {
+            type: String,
+            enum: ["NONE", "MOCK", "RAZORPAY"],
+            default: "NONE"
+        },
+
+        paymentStatus: {
+            type: String,
+            enum: [
+                "unpaid",
+                "SIMULATED",
+                "paid",
+                "failed",
+                "refund_pending",
+                "refunded"
+            ],
+            default: "unpaid"
+        },
+
+        bookingStatus: {
+            type: String,
+            enum: ["PENDING", "CONFIRMED", "CANCELLED"],
+            default: "PENDING"
+        },
+
+        confirmedAt: {
+            type: Date,
+            default: null
+        },
+
+        payment: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Payment",
+            default: null
+        },
+
+        ticketNumber: {
+            type: String,
+            trim: true,
+            default: null
+        },
+
+        qrCodeData: {
+            type: String,
+            default: null
+        },
+
+        ticketPayload: {
+            type: String,
+            default: null
+        },
+
+        ticketIssuedAt: {
+            type: Date,
+            default: null
         }
     },
     {
@@ -123,6 +180,15 @@ const bookingSchema = new mongoose.Schema(
 bookingSchema.index({ user: 1, bookedAt: -1 });
 bookingSchema.index({ event: 1, status: 1 });
 bookingSchema.index({ reservationState: 1, expiresAt: 1 });
+bookingSchema.index(
+    { ticketNumber: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            ticketNumber: { $type: "string" }
+        }
+    }
+);
 bookingSchema.index(
     { event: 1, showDate: 1, showTime: 1, selectedSeats: 1 },
     {

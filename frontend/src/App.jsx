@@ -13,6 +13,8 @@ import RegisterPage from "./pages/RegisterPage.jsx";
 import GoogleCallbackPage from "./pages/GoogleCallbackPage.jsx";
 import MyAccount from "./pages/MyAccount.jsx";
 import MyBookings from "./pages/MyBookings.jsx";
+import PaymentSuccessPage from "./pages/PaymentSuccessPage.jsx";
+import PaymentFailurePage from "./pages/PaymentFailurePage.jsx";
 import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import PlaceholderPage from "./components/common/PlaceholderPage.jsx";
@@ -87,6 +89,22 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MyBookings />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/bookings/:bookingId/confirmation"
+              element={
+                <ProtectedRoute>
+                  <PaymentSuccessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/bookings/:bookingId/payment-failed"
+              element={
+                <ProtectedRoute>
+                  <PaymentFailurePage />
                 </ProtectedRoute>
               }
             />
