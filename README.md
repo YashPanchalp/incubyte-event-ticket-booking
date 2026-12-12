@@ -79,14 +79,15 @@ npm test
 - `GET /api/events/search` — Authenticated search across upcoming events by `name`, `venue`, `category`, `startDate` / `endDate`, `minPrice` / `maxPrice`, and pagination.
 - `POST /api/events` — `ADMIN`-only event creation with Zod validation and unique normalized `eventCode` (`409` on conflict).
 - `PUT /api/events/:id` — `ADMIN`-only partial event updates with schema validation and duplicate `eventCode` protection.
+- `POST /api/events/:id/add-seats` — `ADMIN`-only atomic seat addition (`$inc`) for upcoming events.
 - `DELETE /api/events/:id` — `ADMIN`-only event deletion guarded against events with confirmed bookings (`409`).
 
 ## Booking & Cancellation API (Phase 5)
 
-- `POST /api/bookings` — Transactional ticket booking (`MongoDB` session + atomic seat deduction, price snapshot `totalPrice`, prevents overselling and past-event booking).
-- `GET /api/bookings` — Authenticated user's paginated booking history sorted newest-first with optional `status` filter.
+- `POST /api/events/:id/book` — Transactional ticket booking (`MongoDB` session + atomic seat deduction, server-calculated `totalPrice`, prevents overselling and past-event booking).
+- `GET /api/bookings/me` — Authenticated user's paginated booking history (populated with event details, sorted newest-first, includes confirmed and cancelled bookings).
 - `GET /api/bookings/:id` — Retrieve a single booking (enforces owner or `ADMIN` access).
-- `PATCH /api/bookings/:id/cancel` — Transactional cancellation restoring event seats once (`409` on double-cancel, `400` on past events, `403` for non-owners).
+- `POST /api/bookings/:id/cancel` — Transactional cancellation restoring event seats once (`409` on double-cancel, `400` on past events, `403` for non-owners).
 
 ## Development Progress
 
