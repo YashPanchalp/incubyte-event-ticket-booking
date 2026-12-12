@@ -39,6 +39,8 @@ npm install
 npm run dev
 ```
 
+Update `backend/.env` with your MongoDB Atlas credentials (`MONGODB_URI` for the API server and `MONGODB_TEST_URI` for integration tests).
+
 ## Frontend Setup
 
 ```bash
@@ -54,10 +56,20 @@ cd backend
 npm test
 ```
 
+*(Database integration tests require `MONGODB_TEST_URI` in `backend/.env`.)*
+
+## Database Design (Phase 2)
+
+- **Connection (`backend/src/config/database.js`):** Mongoose connection helper reading `MONGODB_URI` (or a test URI override) without calling `process.exit()` inside reusable code.
+- **Models (`backend/src/models/`):**
+  - `User`: `name`, `email` (trimmed, lowercased, unique), `password` (`select: false`), `role` (`USER` | `ADMIN`, default `USER`), timestamps.
+  - `Event`: `eventCode` (trimmed, uppercased, unique), `name`, `venue`, `category` (`concert` | `conference` | `sports` | `theatre`), `dateTime`, `ticketPrice` (`>= 0`), `seatsAvailable` (non-negative whole number), timestamps, and query indexes (`{ category: 1, dateTime: 1 }`, `{ dateTime: 1 }`).
+  - `Booking`: `user` (`ObjectId` ref `User`), `event` (`ObjectId` ref `Event`), `tickets` (positive whole number), `totalPrice` (`>= 0` price snapshot), `bookedAt`, `cancelledAt`, `status` (`confirmed` | `cancelled`, default `confirmed`), timestamps, and query indexes (`{ user: 1, bookedAt: -1 }`, `{ event: 1, status: 1 }`).
+
 ## Development Progress
 
 - [x] Phase 1: Project foundation
-- [ ] Phase 2: Database integration
+- [x] Phase 2: Database integration
 - [ ] Phase 3: Authentication and authorization
 - [ ] Phase 4: Event management
 - [ ] Phase 5: Ticket booking and cancellation
