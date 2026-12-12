@@ -81,13 +81,20 @@ npm test
 - `PUT /api/events/:id` — `ADMIN`-only partial event updates with schema validation and duplicate `eventCode` protection.
 - `DELETE /api/events/:id` — `ADMIN`-only event deletion guarded against events with confirmed bookings (`409`).
 
+## Booking & Cancellation API (Phase 5)
+
+- `POST /api/bookings` — Transactional ticket booking (`MongoDB` session + atomic seat deduction, price snapshot `totalPrice`, prevents overselling and past-event booking).
+- `GET /api/bookings` — Authenticated user's paginated booking history sorted newest-first with optional `status` filter.
+- `GET /api/bookings/:id` — Retrieve a single booking (enforces owner or `ADMIN` access).
+- `PATCH /api/bookings/:id/cancel` — Transactional cancellation restoring event seats once (`409` on double-cancel, `400` on past events, `403` for non-owners).
+
 ## Development Progress
 
 - [x] Phase 1: Project foundation
 - [x] Phase 2: Database integration
 - [x] Phase 3: Authentication and authorization
 - [x] Phase 4: Event management
-- [ ] Phase 5: Ticket booking and cancellation
+- [x] Phase 5: Ticket booking and cancellation
 - [ ] Phase 6: Frontend integration
 - [ ] Phase 7: Testing and quality
 - [ ] Phase 8: Final submission

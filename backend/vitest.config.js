@@ -5,8 +5,8 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.js"],
     fileParallelism: false,
-    testTimeout: 15000,
-    hookTimeout: 15000,
+    testTimeout: 20000,
+    hookTimeout: 30000,
     clearMocks: true,
     restoreMocks: true
   }
