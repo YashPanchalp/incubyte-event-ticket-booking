@@ -1,4 +1,5 @@
 import "dotenv/config";
+
 import app from "./app.js";
 import connectDB from "./config/database.js";
 
@@ -12,7 +13,7 @@ const startServer = async () => {
       console.log(`Backend running on port ${PORT}`);
     });
   } catch (error) {
-    console.error("Failed to start server:", error.message);
+    console.error("Server startup failed:", error.message);
     process.exit(1);
   }
 };
