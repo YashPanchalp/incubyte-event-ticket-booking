@@ -8,6 +8,11 @@ import {
     sendMobileOtp,
     verifyMobileOtp
 } from "../services/otpService.js";
+import {
+    createGoogleAuthUrl,
+    getClientOrigin,
+    handleGoogleCallback
+} from "../services/googleAuthService.js";
 
 const register = async (req, res, next) => {
     try {
@@ -98,6 +103,35 @@ const getMe = async (req, res) => {
     });
 };
 
+const googleLogin = async (req, res, next) => {
+    try {
+        const authUrl = createGoogleAuthUrl(req.query.returnTo);
+        return res.redirect(authUrl);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const googleCallback = async (req, res) => {
+    const clientOrigin = getClientOrigin();
+
+    try {
+        const { token, returnTo } = await handleGoogleCallback(req.query);
+        const hash = new URLSearchParams({
+            token,
+            returnTo
+        }).toString();
+
+        return res.redirect(`${clientOrigin}/auth/google/callback#${hash}`);
+    } catch (error) {
+        const message =
+            error?.message || "Google sign-in could not be completed";
+        return res.redirect(
+            `${clientOrigin}/login?oauthError=${encodeURIComponent(message)}`
+        );
+    }
+};
+
 export {
     register,
     login,
@@ -105,5 +139,7 @@ export {
     sendOtp,
     verifyOtp,
     getProviders,
+    googleLogin,
+    googleCallback,
     getMe
 };

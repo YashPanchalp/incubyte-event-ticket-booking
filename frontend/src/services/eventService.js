@@ -32,6 +32,7 @@ const extractApiError = (error) => {
   return {
     message,
     status,
+    isNotFound: status === 404,
     isAuthError: status === 401 || status === 403
   };
 };
@@ -54,11 +55,23 @@ export const searchEvents = async (filters = {}, signal) => {
   return normalizeEventResponse(response.data);
 };
 
+export const getEventById = async (eventId, signal) => {
+  const response = await api.get(`/events/${eventId}`, { signal });
+  return response.data?.data;
+};
+
+export const toggleEventInterest = async (eventId) => {
+  const response = await api.post(`/events/${eventId}/interest`);
+  return response.data?.data;
+};
+
 export { extractApiError };
 
 const eventService = {
   getUpcomingEvents,
   searchEvents,
+  getEventById,
+  toggleEventInterest,
   extractApiError
 };
 

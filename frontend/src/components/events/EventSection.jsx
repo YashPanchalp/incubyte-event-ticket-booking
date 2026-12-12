@@ -68,7 +68,7 @@ function EventSection({
           {seeAllTo ? (
             <Link
               to={seeAllTo}
-              className="inline-flex items-center gap-0.5 text-sm font-medium text-[var(--primary)] transition hover:text-[var(--primary-hover)]"
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--primary)] transition hover:text-[var(--primary-hover)] sm:text-sm"
             >
               <span>See All</span>
               <span aria-hidden="true">&rsaquo;</span>
@@ -77,11 +77,11 @@ function EventSection({
         </div>
 
         {loading ? (
-          <div className="no-scrollbar flex gap-4 overflow-hidden sm:gap-5">
+          <div className="no-scrollbar flex gap-4 overflow-hidden sm:gap-5 lg:gap-6">
             {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
               <div
                 key={index}
-                className="w-[58%] shrink-0 sm:w-[calc((100%-32px)/3)] md:w-[calc((100%-48px)/4)] lg:w-[calc((100%-80px)/5)]"
+                className="w-[56%] shrink-0 sm:w-[calc((100%-40px)/3)] md:w-[calc((100%-60px)/4)] lg:w-[calc((100%-96px)/5)]"
               >
                 <EventSkeleton dark={isFeatured} />
               </div>

@@ -11,7 +11,8 @@ import {
 import {
   clearStoredToken,
   getStoredToken,
-  isTokenExpired
+  isTokenExpired,
+  setStoredToken
 } from "../utils/tokenUtils.js";
 
 const getInitialValidToken = () => {
@@ -127,6 +128,21 @@ function AuthProvider({ children }) {
     []
   );
 
+  const completeOAuthLogin = useCallback(async (oauthToken) => {
+    if (!oauthToken || isTokenExpired(oauthToken)) {
+      clearStoredToken();
+      throw new Error("Invalid or expired authentication token");
+    }
+
+    setStoredToken(oauthToken);
+    setToken(oauthToken);
+    setLoading(true);
+    const currentUser = await fetchCurrentUser();
+    setUser(currentUser);
+    setLoading(false);
+    return currentUser;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       if (getStoredToken()) {
@@ -161,6 +177,7 @@ function AuthProvider({ children }) {
       register,
       sendOtp,
       verifyOtp,
+      completeOAuthLogin,
       logout,
       refreshUser,
       isAuthModalOpen,
@@ -175,6 +192,7 @@ function AuthProvider({ children }) {
       register,
       sendOtp,
       verifyOtp,
+      completeOAuthLogin,
       logout,
       refreshUser,
       isAuthModalOpen,

@@ -53,12 +53,12 @@ function CategoryCarousel({
       <div
         ref={trackRef}
         onScroll={updateScrollButtons}
-        className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-1 sm:gap-5"
+        className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-1 sm:gap-5 lg:gap-6"
       >
         {categories.map((category) => (
           <div
             key={category.slug}
-            className="w-[56%] shrink-0 snap-start sm:w-[calc((100%-32px)/3)] md:w-[calc((100%-48px)/4)] lg:w-[calc((100%-80px)/5)]"
+            className="w-[56%] shrink-0 snap-start sm:w-[calc((100%-40px)/3)] md:w-[calc((100%-60px)/4)] lg:w-[calc((100%-96px)/5)]"
           >
             <CategoryCard
               category={category}

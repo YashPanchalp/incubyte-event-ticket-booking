@@ -305,8 +305,61 @@ const upsertUsers = async () => {
     return seeded;
 };
 
+const CATEGORY_DETAIL_DEFAULTS = {
+    concert: {
+        duration: "3 Hours",
+        language: "Hindi, English",
+        ageLimit: "5yrs +",
+        highlights: [
+            "Live acoustic & orchestral stage production",
+            "Multiple curated seating and standing zones",
+            "Instant digital pass entry at venue gates"
+        ]
+    },
+    conference: {
+        duration: "6 Hours",
+        language: "English",
+        ageLimit: "16yrs +",
+        highlights: [
+            "Keynote sessions with industry practitioners",
+            "Hands-on technical tracks and Q&A panels",
+            "Networking lounge & digital attendance pass"
+        ]
+    },
+    sports: {
+        duration: "4 Hours",
+        language: "English, Hindi",
+        ageLimit: "All Ages",
+        highlights: [
+            "Live stadium & arena viewing blocks",
+            "Dedicated fan entry lanes and concessions",
+            "Official event timing & digital ticket pass"
+        ]
+    },
+    theatre: {
+        duration: "2 Hours 15 Mins",
+        language: "Hindi, Gujarati, English",
+        ageLimit: "12yrs +",
+        highlights: [
+            "Full-stage theatrical lighting and sound design",
+            "Reserved auditorium seating experience",
+            "15-minute intermission included"
+        ]
+    }
+};
+
+const enrichEvent = (event) => {
+    const defaults = CATEGORY_DETAIL_DEFAULTS[event.category] || {};
+    return {
+        ...defaults,
+        address: event.venue,
+        description: `${event.name} at ${event.venue}. Experience a curated live ${event.category} showcase with real-time seat availability, instant pass confirmation, and hassle-free gate entry.`,
+        ...event
+    };
+};
+
 const upsertEvents = async (shouldReset) => {
-    const eventsInput = buildSeedEvents();
+    const eventsInput = buildSeedEvents().map(enrichEvent);
     const seededEvents = {};
 
     for (const item of eventsInput) {
@@ -318,9 +371,13 @@ const upsertEvents = async (shouldReset) => {
             );
             seededEvents[item.eventCode] = updated;
         } else {
+            const { description, highlights, duration, language, ageLimit, address, ...core } = item;
             const updated = await Event.findOneAndUpdate(
                 { eventCode: item.eventCode },
-                { $setOnInsert: item },
+                {
+                    $setOnInsert: core,
+                    $set: { description, highlights, duration, language, ageLimit, address }
+                },
                 { upsert: true, returnDocument: "after", runValidators: true }
             );
             seededEvents[item.eventCode] = updated;

@@ -30,14 +30,14 @@ function CategoryCard({ category, eventCount = 0, loading = false }) {
       {/* Scrim overlay for crisp white heading legibility */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/15 to-black/30"
+        className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/10"
       />
 
       <div className="relative z-10 flex h-full flex-col justify-start p-4 text-white sm:p-5">
-        <h3 className="max-w-[85%] text-lg font-extrabold uppercase leading-tight tracking-tight drop-shadow-xs sm:text-xl">
+        <h3 className="max-w-[85%] text-lg font-extrabold uppercase leading-[1.15] tracking-tight drop-shadow-xs sm:text-[20px]">
           {category.title}
         </h3>
-        <p className="mt-1.5 text-xs font-medium text-white/90 sm:text-[13px]">
+        <p className="mt-1.5 text-xs font-medium text-white/95 sm:text-[13px]">
           {countLabel}
         </p>
       </div>

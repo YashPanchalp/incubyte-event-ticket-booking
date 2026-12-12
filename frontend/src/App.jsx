@@ -6,9 +6,10 @@ import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import Home from "./pages/Home.jsx";
 import CategoryEvents from "./pages/CategoryEvents.jsx";
 import SearchResultsPage from "./pages/SearchResultsPage.jsx";
-import EventDetailsPage from "./pages/EventDetailsPage.jsx";
+import EventDetails from "./pages/EventDetails.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
+import GoogleCallbackPage from "./pages/GoogleCallbackPage.jsx";
 import MyAccount from "./pages/MyAccount.jsx";
 import MyBookings from "./pages/MyBookings.jsx";
 import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
@@ -48,9 +49,26 @@ function App() {
               element={<CategoryEvents categorySlug="outdoor" />}
             />
             <Route path="/category/:slug" element={<CategoryEvents />} />
-            <Route path="/events/:id" element={<EventDetailsPage />} />
+            <Route path="/events/:eventId" element={<EventDetails />} />
+            <Route
+              path="/events/:eventId/book"
+              element={
+                <ProtectedRoute>
+                  <PlaceholderPage
+                    title="Select Tickets"
+                    subtitle="Ticket selection and booking confirmation"
+                    routeLabel="/events/:eventId/book"
+                    description="Ticket booking step (Phase 6, Step 7) will be implemented here."
+                  />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/auth/google/callback"
+              element={<GoogleCallbackPage />}
+            />
 
             <Route
               path="/my-account"

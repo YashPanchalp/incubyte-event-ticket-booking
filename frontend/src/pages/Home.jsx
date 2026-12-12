@@ -65,7 +65,6 @@ function Home() {
       {/* 5. Your Music Studio (Music Events) */}
       <EventSection
         title="Your Music Studio"
-        subtitle="Concerts, live tours & acoustic nights"
         events={sections.musicEvents}
         loading={loading}
         error={null}
@@ -76,7 +75,6 @@ function Home() {
       {/* 6. Outdoor Events */}
       <EventSection
         title="Outdoor Events"
-        subtitle="Stadium clashes, marathons & open-air shows"
         events={sections.outdoorEvents}
         loading={loading}
         error={null}
@@ -88,7 +86,6 @@ function Home() {
       {(loading || sections.conferenceEvents.length > 0) && (
         <EventSection
           title="Workshops & Conferences"
-          subtitle="Tech summits, product forums & builder meetups"
           events={sections.conferenceEvents}
           loading={loading}
           error={null}
@@ -100,7 +97,6 @@ function Home() {
       {(loading || sections.theatreEvents.length > 0) && (
         <EventSection
           title="Theatre & Stage"
-          subtitle="Plays, musicals & comedy performances"
           events={sections.theatreEvents}
           loading={loading}
           error={null}

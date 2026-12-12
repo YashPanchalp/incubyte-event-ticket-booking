@@ -7,6 +7,8 @@ import {
     sendOtp,
     verifyOtp,
     getProviders,
+    googleLogin,
+    googleCallback,
     getMe
 } from "../controllers/authController.js";
 
@@ -23,6 +25,8 @@ import authenticate from "../middleware/authMiddleware.js";
 const router = express.Router();
 
 router.get("/providers", getProviders);
+router.get("/google", googleLogin);
+router.get("/google/callback", googleCallback);
 
 router.post(
     "/register",

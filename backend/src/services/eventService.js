@@ -247,10 +247,75 @@ const addEventSeats = async (eventId, seats) => {
     return updated;
 };
 
+const formatEventDetailsDto = (event, currentUserId) => {
+    const interestedList = Array.isArray(event.interestedUsers)
+        ? event.interestedUsers
+        : [];
+    const userIdStr = currentUserId ? currentUserId.toString() : null;
+    const isInterested = userIdStr
+        ? interestedList.some((id) => id.toString() === userIdStr)
+        : false;
+
+    const { interestedUsers, ...rest } = event;
+
+    return {
+        ...rest,
+        interestedCount: interestedList.length,
+        isInterested,
+        isPast: new Date(event.dateTime) <= new Date()
+    };
+};
+
+const getEventById = async (eventId, currentUserId = null) => {
+    assertValidObjectId(eventId);
+
+    const event = await Event.findById(eventId).lean();
+
+    if (!event) {
+        throw createHttpError(404, "Event not found");
+    }
+
+    return formatEventDetailsDto(event, currentUserId);
+};
+
+const toggleEventInterest = async (eventId, userId) => {
+    assertValidObjectId(eventId);
+
+    const existing = await Event.findById(eventId).select("interestedUsers").lean();
+
+    if (!existing) {
+        throw createHttpError(404, "Event not found");
+    }
+
+    const userIdStr = userId.toString();
+    const alreadyInterested = Array.isArray(existing.interestedUsers)
+        ? existing.interestedUsers.some((id) => id.toString() === userIdStr)
+        : false;
+
+    const updateOp = alreadyInterested
+        ? { $pull: { interestedUsers: userId } }
+        : { $addToSet: { interestedUsers: userId } };
+
+    const updated = await Event.findByIdAndUpdate(eventId, updateOp, {
+        returnDocument: "after"
+    }).lean();
+
+    const interestedList = Array.isArray(updated?.interestedUsers)
+        ? updated.interestedUsers
+        : [];
+
+    return {
+        interestedCount: interestedList.length,
+        isInterested: interestedList.some((id) => id.toString() === userIdStr)
+    };
+};
+
 export {
     createEvent,
     getUpcomingEvents,
     searchEvents,
+    getEventById,
+    toggleEventInterest,
     updateEvent,
     deleteEvent,
     addEventSeats

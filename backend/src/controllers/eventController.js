@@ -2,6 +2,8 @@ import {
     createEvent,
     getUpcomingEvents,
     searchEvents,
+    getEventById,
+    toggleEventInterest,
     updateEvent,
     deleteEvent,
     addEventSeats
@@ -90,10 +92,41 @@ const addSeats = async (req, res, next) => {
     }
 };
 
+const getById = async (req, res, next) => {
+    try {
+        const event = await getEventById(req.params.id, req.user?._id);
+
+        return res.status(200).json({
+            success: true,
+            data: event
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const toggleInterest = async (req, res, next) => {
+    try {
+        const result = await toggleEventInterest(req.params.id, req.user._id);
+
+        return res.status(200).json({
+            success: true,
+            message: result.isInterested
+                ? "Marked as interested"
+                : "Removed from interested",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export {
     create,
     getAll,
     search,
+    getById,
+    toggleInterest,
     update,
     remove,
     addSeats

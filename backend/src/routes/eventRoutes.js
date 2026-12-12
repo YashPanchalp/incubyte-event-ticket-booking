@@ -22,6 +22,8 @@ import {
     create,
     getAll,
     search,
+    getById,
+    toggleInterest,
     update,
     remove,
     addSeats
@@ -52,6 +54,20 @@ router.get(
     "/",
     validate(searchEventSchema, "query"),
     getAll
+);
+
+// Single event details by MongoDB ID.
+router.get(
+    "/:id",
+    validate(eventIdParamSchema, "params"),
+    getById
+);
+
+// Toggle authenticated user interest for an event.
+router.post(
+    "/:id/interest",
+    validate(eventIdParamSchema, "params"),
+    toggleInterest
 );
 
 // Admin-only event update.

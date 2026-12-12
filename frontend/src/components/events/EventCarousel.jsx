@@ -49,12 +49,12 @@ function EventCarousel({ events = [], variant = "light" }) {
       <div
         ref={trackRef}
         onScroll={updateScrollButtons}
-        className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-1 sm:gap-5"
+        className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-1 sm:gap-5 lg:gap-6"
       >
         {events.map((event) => (
           <div
             key={event._id || event.id || event.eventCode}
-            className="w-[58%] shrink-0 snap-start sm:w-[calc((100%-32px)/3)] md:w-[calc((100%-48px)/4)] lg:w-[calc((100%-80px)/5)]"
+            className="w-[56%] shrink-0 snap-start sm:w-[calc((100%-40px)/3)] md:w-[calc((100%-60px)/4)] lg:w-[calc((100%-96px)/5)]"
           >
             <EventCard event={event} variant={variant} />
           </div>

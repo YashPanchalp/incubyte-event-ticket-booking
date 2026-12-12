@@ -1,4 +1,4 @@
-import api from "./api.js";
+import api, { API_BASE_URL } from "./api.js";
 import { clearStoredToken, setStoredToken } from "../utils/tokenUtils.js";
 
 const extractAuthError = (error) =>
@@ -75,6 +75,16 @@ export const logoutUser = async () => {
   }
 };
 
+export const getGoogleAuthUrl = (returnTo = "/") => {
+  const safeReturnTo =
+    typeof returnTo === "string" && returnTo.startsWith("/") ? returnTo : "/";
+  return `${API_BASE_URL}/auth/google?returnTo=${encodeURIComponent(safeReturnTo)}`;
+};
+
+export const startGoogleLogin = (returnTo = "/") => {
+  window.location.assign(getGoogleAuthUrl(returnTo));
+};
+
 export { extractAuthError };
 
 const authService = {
@@ -83,6 +93,8 @@ const authService = {
   sendOtpCode,
   verifyOtpCode,
   getAuthProviders,
+  getGoogleAuthUrl,
+  startGoogleLogin,
   fetchCurrentUser,
   logoutUser,
   extractAuthError

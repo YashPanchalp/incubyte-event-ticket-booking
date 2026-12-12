@@ -29,10 +29,21 @@ const userSchema = new mongoose.Schema(
             match: [PHONE_REGEX, "Please provide a valid mobile number in E.164 format"]
         },
 
+        googleId: {
+            type: String,
+            trim: true
+        },
+
+        authProvider: {
+            type: String,
+            enum: ["local", "google", "mobile"],
+            default: "local"
+        },
+
         password: {
             type: String,
             required: function () {
-                return !this.phone;
+                return !this.phone && !this.googleId;
             },
             minlength: 8,
             select: false
@@ -57,6 +68,7 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
 userSchema.index({ phone: 1 }, { unique: true, sparse: true });
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
 
 const User = mongoose.model("User", userSchema);
 
