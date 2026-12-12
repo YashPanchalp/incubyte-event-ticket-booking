@@ -94,3 +94,15 @@ export const searchEventSchema = z
 export const eventIdParamSchema = z.object({
     id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid event ID")
 });
+
+export const addSeatsSchema = z
+    .object({
+        seats: z
+            .number({
+                required_error: "Seats count is required",
+                invalid_type_error: "Seats must be a number"
+            })
+            .int("Seats must be a whole number")
+            .min(1, "At least 1 seat must be added")
+    })
+    .strict();

@@ -3,7 +3,8 @@ import {
     getUpcomingEvents,
     searchEvents,
     updateEvent,
-    deleteEvent
+    deleteEvent,
+    addEventSeats
 } from "../services/eventService.js";
 
 const create = async (req, res, next) => {
@@ -75,10 +76,25 @@ const remove = async (req, res, next) => {
     }
 };
 
+const addSeats = async (req, res, next) => {
+    try {
+        const event = await addEventSeats(req.params.id, req.body.seats);
+
+        return res.status(200).json({
+            success: true,
+            message: "Seats added successfully",
+            data: event
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export {
     create,
     getAll,
     search,
     update,
-    remove
+    remove,
+    addSeats
 };

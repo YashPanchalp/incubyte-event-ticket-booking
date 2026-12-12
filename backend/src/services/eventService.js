@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Booking from "../models/Booking.js";
 import createHttpError from "../utils/createHttpError.js";
+import runInTransaction from "../utils/transaction.js";
 
 const assertValidObjectId = (id) => {
     if (!mongoose.isValidObjectId(id)) {
@@ -196,22 +197,54 @@ const updateEvent = async (eventId, updateData) => {
 const deleteEvent = async (eventId) => {
     assertValidObjectId(eventId);
 
-    const activeBookings = await Booking.exists({
-        event: eventId,
-        status: "confirmed"
+    return runInTransaction(async (session) => {
+        const activeBookings = await Booking.exists({
+            event: eventId,
+            status: "confirmed"
+        }).session(session);
+
+        if (activeBookings) {
+            throw createHttpError(409, "Cannot delete an event with confirmed bookings");
+        }
+
+        const event = await Event.findByIdAndDelete(eventId, { session });
+
+        if (!event) {
+            throw createHttpError(404, "Event not found");
+        }
+
+        return event;
     });
+};
 
-    if (activeBookings) {
-        throw createHttpError(409, "Cannot delete an event with confirmed bookings");
+const addEventSeats = async (eventId, seats) => {
+    assertValidObjectId(eventId);
+
+    if (!Number.isInteger(seats) || seats < 1) {
+        throw createHttpError(400, "Seats must be a positive whole number");
     }
 
-    const event = await Event.findByIdAndDelete(eventId);
+    const now = new Date();
+    const updated = await Event.findOneAndUpdate(
+        {
+            _id: eventId,
+            dateTime: { $gt: now }
+        },
+        { $inc: { seatsAvailable: seats } },
+        { returnDocument: "after", runValidators: true }
+    );
 
-    if (!event) {
-        throw createHttpError(404, "Event not found");
+    if (!updated) {
+        const existing = await Event.findById(eventId).lean();
+
+        if (!existing) {
+            throw createHttpError(404, "Event not found");
+        }
+
+        throw createHttpError(400, "Cannot add seats to a past event");
     }
 
-    return event;
+    return updated;
 };
 
 export {
@@ -219,5 +252,6 @@ export {
     getUpcomingEvents,
     searchEvents,
     updateEvent,
-    deleteEvent
+    deleteEvent,
+    addEventSeats
 };

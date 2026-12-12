@@ -14,7 +14,8 @@ import {
     createEventSchema,
     updateEventSchema,
     searchEventSchema,
-    eventIdParamSchema
+    eventIdParamSchema,
+    addSeatsSchema
 } from "../validators/eventValidator.js";
 
 import {
@@ -22,7 +23,8 @@ import {
     getAll,
     search,
     update,
-    remove
+    remove,
+    addSeats
 } from "../controllers/eventController.js";
 
 const router = express.Router();
@@ -70,7 +72,16 @@ router.delete(
 );
 
 router.post(
+    "/:id/add-seats",
+    authorizeRoles("ADMIN"),
+    validate(eventIdParamSchema, "params"),
+    validate(addSeatsSchema),
+    addSeats
+);
+
+router.post(
     "/:id/book",
+    validate(eventIdParamSchema, "params"),
     validate(createBookingSchema),
     book
 );
