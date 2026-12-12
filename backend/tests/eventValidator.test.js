@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
     createEventSchema,
     updateEventSchema,
-    searchEventSchema
+    searchEventSchema,
+    addSeatsSchema
 } from "../src/validators/eventValidator.js";
 
 describe("Event Validators", () => {
@@ -102,6 +103,24 @@ describe("Event Validators", () => {
 
             expect(searchEventSchema.safeParse({ page: "0" }).success).toBe(false);
             expect(searchEventSchema.safeParse({ limit: "101" }).success).toBe(false);
+        });
+    });
+
+    describe("addSeatsSchema", () => {
+        it("should accept positive whole-number seats", () => {
+            const result = addSeatsSchema.safeParse({ seats: 50 });
+
+            expect(result.success).toBe(true);
+            expect(result.data).toEqual({ seats: 50 });
+        });
+
+        it("should reject missing, zero, negative, fractional, non-numeric, or extra fields", () => {
+            expect(addSeatsSchema.safeParse({}).success).toBe(false);
+            expect(addSeatsSchema.safeParse({ seats: 0 }).success).toBe(false);
+            expect(addSeatsSchema.safeParse({ seats: -10 }).success).toBe(false);
+            expect(addSeatsSchema.safeParse({ seats: 2.5 }).success).toBe(false);
+            expect(addSeatsSchema.safeParse({ seats: "50" }).success).toBe(false);
+            expect(addSeatsSchema.safeParse({ seats: 10, extra: true }).success).toBe(false);
         });
     });
 });

@@ -139,7 +139,8 @@ describe("Event Management API", () => {
                 request(app).get("/api/events"),
                 request(app).get("/api/events/search?name=Sample"),
                 request(app).put(`/api/events/${fakeId}`).send({ name: "Updated" }),
-                request(app).delete(`/api/events/${fakeId}`)
+                request(app).delete(`/api/events/${fakeId}`),
+                request(app).post(`/api/events/${fakeId}/add-seats`).send({ seats: 10 })
             ]);
 
             for (const response of responses) {
@@ -184,9 +185,15 @@ describe("Event Management API", () => {
                 .delete(`/api/events/${existing._id}`)
                 .set("Authorization", `Bearer ${userToken}`);
 
+            const addSeatsRes = await request(app)
+                .post(`/api/events/${existing._id}/add-seats`)
+                .set("Authorization", `Bearer ${userToken}`)
+                .send({ seats: 25 });
+
             expect(createRes.status).toBe(403);
             expect(updateRes.status).toBe(403);
             expect(deleteRes.status).toBe(403);
+            expect(addSeatsRes.status).toBe(403);
         });
     });
 
@@ -797,6 +804,100 @@ describe("Event Management API", () => {
 
             const deleted = await Event.findById(event._id);
             expect(deleted).toBeNull();
+        });
+    });
+
+    describe("POST /api/events/:id/add-seats", () => {
+        it("should allow ADMIN to atomically add seats to an upcoming event", async () => {
+            const event = await Event.create(
+                buildEventPayload("ADD-SEATS-1", { seatsAvailable: 20 })
+            );
+
+            const response = await request(app)
+                .post(`/api/events/${event._id}/add-seats`)
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({ seats: 50 });
+
+            expect(response.status).toBe(200);
+            expect(response.body.success).toBe(true);
+            expect(response.body.data.seatsAvailable).toBe(70);
+
+            const updated = await Event.findById(event._id);
+            expect(updated.seatsAvailable).toBe(70);
+        });
+
+        it.each([0, -10, 5.5, "50", null])(
+            "should reject invalid seat count %s with 400",
+            async (invalidSeats) => {
+                const event = await Event.create(
+                    buildEventPayload("ADD-SEATS-BAD", { seatsAvailable: 20 })
+                );
+
+                const response = await request(app)
+                    .post(`/api/events/${event._id}/add-seats`)
+                    .set("Authorization", `Bearer ${adminToken}`)
+                    .send({ seats: invalidSeats });
+
+                expect(response.status).toBe(400);
+                expect(response.body.success).toBe(false);
+
+                const unchanged = await Event.findById(event._id);
+                expect(unchanged.seatsAvailable).toBe(20);
+            }
+        );
+
+        it("should reject missing seats and unexpected fields with 400", async () => {
+            const event = await Event.create(
+                buildEventPayload("ADD-SEATS-EXTRA", { seatsAvailable: 20 })
+            );
+
+            const missingRes = await request(app)
+                .post(`/api/events/${event._id}/add-seats`)
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({});
+
+            const extraRes = await request(app)
+                .post(`/api/events/${event._id}/add-seats`)
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({ seats: 10, ticketPrice: 1 });
+
+            expect(missingRes.status).toBe(400);
+            expect(extraRes.status).toBe(400);
+        });
+
+        it("should reject adding seats to a past event with 400", async () => {
+            const pastEvent = await Event.create(
+                buildEventPayload("ADD-SEATS-PAST", {
+                    dateTime: pastDate(2),
+                    seatsAvailable: 20
+                })
+            );
+
+            const response = await request(app)
+                .post(`/api/events/${pastEvent._id}/add-seats`)
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({ seats: 15 });
+
+            expect(response.status).toBe(400);
+            expect(response.body.success).toBe(false);
+
+            const unchanged = await Event.findById(pastEvent._id);
+            expect(unchanged.seatsAvailable).toBe(20);
+        });
+
+        it("should return 404 for nonexistent event ID and 400 for malformed ID", async () => {
+            const notFoundRes = await request(app)
+                .post("/api/events/507f1f77bcf86cd799439099/add-seats")
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({ seats: 10 });
+
+            const badIdRes = await request(app)
+                .post("/api/events/not-a-valid-object-id/add-seats")
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({ seats: 10 });
+
+            expect(notFoundRes.status).toBe(404);
+            expect(badIdRes.status).toBe(400);
         });
     });
 });

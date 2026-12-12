@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import Event from "../src/models/Event.js";
 import Booking from "../src/models/Booking.js";
@@ -6,7 +7,8 @@ import {
     getUpcomingEvents,
     searchEvents,
     updateEvent,
-    deleteEvent
+    deleteEvent,
+    addEventSeats
 } from "../src/services/eventService.js";
 
 describe("Event Service", () => {
@@ -201,7 +203,14 @@ describe("Event Service", () => {
         });
 
         it("should reject deletion with 409 when confirmed bookings exist without extra event query", async () => {
-            vi.spyOn(Booking, "exists").mockResolvedValue({ _id: "booking-1" });
+            const mockSession = {
+                withTransaction: vi.fn(async (cb) => cb()),
+                endSession: vi.fn().mockResolvedValue(undefined)
+            };
+            vi.spyOn(mongoose, "startSession").mockResolvedValue(mockSession);
+            vi.spyOn(Booking, "exists").mockReturnValue({
+                session: vi.fn().mockResolvedValue({ _id: "booking-1" })
+            });
             const findDeleteSpy = vi.spyOn(Event, "findByIdAndDelete");
 
             await expect(deleteEvent(validEventId)).rejects.toMatchObject({
@@ -210,10 +219,18 @@ describe("Event Service", () => {
             });
 
             expect(findDeleteSpy).not.toHaveBeenCalled();
+            expect(mockSession.endSession).toHaveBeenCalledTimes(1);
         });
 
         it("should throw 404 when event does not exist", async () => {
-            vi.spyOn(Booking, "exists").mockResolvedValue(null);
+            const mockSession = {
+                withTransaction: vi.fn(async (cb) => cb()),
+                endSession: vi.fn().mockResolvedValue(undefined)
+            };
+            vi.spyOn(mongoose, "startSession").mockResolvedValue(mockSession);
+            vi.spyOn(Booking, "exists").mockReturnValue({
+                session: vi.fn().mockResolvedValue(null)
+            });
             vi.spyOn(Event, "findByIdAndDelete").mockResolvedValue(null);
 
             await expect(deleteEvent(validEventId)).rejects.toMatchObject({
@@ -224,15 +241,83 @@ describe("Event Service", () => {
 
         it("should delete the event when no confirmed bookings exist", async () => {
             const deleted = { _id: validEventId, eventCode: "EVT001" };
-            vi.spyOn(Booking, "exists").mockResolvedValue(null);
+            const mockSession = {
+                withTransaction: vi.fn(async (cb) => cb()),
+                endSession: vi.fn().mockResolvedValue(undefined)
+            };
+            vi.spyOn(mongoose, "startSession").mockResolvedValue(mockSession);
+            vi.spyOn(Booking, "exists").mockReturnValue({
+                session: vi.fn().mockResolvedValue(null)
+            });
             const findDeleteSpy = vi
                 .spyOn(Event, "findByIdAndDelete")
                 .mockResolvedValue(deleted);
 
             const result = await deleteEvent(validEventId);
 
-            expect(findDeleteSpy).toHaveBeenCalledWith(validEventId);
+            expect(findDeleteSpy).toHaveBeenCalledWith(validEventId, { session: mockSession });
             expect(result).toEqual(deleted);
+        });
+    });
+
+    describe("addEventSeats", () => {
+        it("should reject invalid event IDs and non-positive/fractional seats with 400", async () => {
+            const updateSpy = vi.spyOn(Event, "findOneAndUpdate");
+
+            await expect(addEventSeats("invalid-id", 10)).rejects.toMatchObject({
+                statusCode: 400,
+                message: "Invalid event ID"
+            });
+            await expect(addEventSeats(validEventId, 0)).rejects.toMatchObject({
+                statusCode: 400
+            });
+            await expect(addEventSeats(validEventId, 1.5)).rejects.toMatchObject({
+                statusCode: 400
+            });
+
+            expect(updateSpy).not.toHaveBeenCalled();
+        });
+
+        it("should atomically increment seatsAvailable on upcoming events using $inc", async () => {
+            const updated = { _id: validEventId, seatsAvailable: 150 };
+            const updateSpy = vi
+                .spyOn(Event, "findOneAndUpdate")
+                .mockResolvedValue(updated);
+
+            const result = await addEventSeats(validEventId, 50);
+
+            expect(updateSpy).toHaveBeenCalledWith(
+                {
+                    _id: validEventId,
+                    dateTime: { $gt: expect.any(Date) }
+                },
+                { $inc: { seatsAvailable: 50 } },
+                { returnDocument: "after", runValidators: true }
+            );
+            expect(result).toEqual(updated);
+        });
+
+        it("should throw 404 when event does not exist and 400 when event is in the past", async () => {
+            vi.spyOn(Event, "findOneAndUpdate").mockResolvedValue(null);
+
+            vi.spyOn(Event, "findById").mockReturnValueOnce({
+                lean: vi.fn().mockResolvedValue(null)
+            });
+            await expect(addEventSeats(validEventId, 20)).rejects.toMatchObject({
+                statusCode: 404,
+                message: "Event not found"
+            });
+
+            vi.spyOn(Event, "findById").mockReturnValueOnce({
+                lean: vi.fn().mockResolvedValue({
+                    _id: validEventId,
+                    dateTime: new Date(Date.now() - 60_000)
+                })
+            });
+            await expect(addEventSeats(validEventId, 20)).rejects.toMatchObject({
+                statusCode: 400,
+                message: "Cannot add seats to a past event"
+            });
         });
     });
 });
