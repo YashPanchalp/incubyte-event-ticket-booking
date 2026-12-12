@@ -1,119 +1,122 @@
-import Navbar from "./components/Navbar";
-import HeroSection from "./components/HeroSection";
-import FeatureCard from "./components/FeatureCard";
-import StepItem from "./components/StepItem";
-import Footer from "./components/Footer";
-
-const PLATFORM_FEATURES = [
-  {
-    badge: "Discovery",
-    title: "Curated Event Experience",
-    description:
-      "Structured schedules, venue details, and seat availability designed for quick decision-making across desktop and mobile."
-  },
-  {
-    badge: "Reliability",
-    title: "Consistent Seat Inventory",
-    description:
-      "Built around clear reservation states so attendees always see accurate ticket availability before confirming."
-  },
-  {
-    badge: "Management",
-    title: "Clear Booking Lifecycle",
-    description:
-      "Track upcoming reservations and manage cancellations smoothly from a dedicated attendee workflow."
-  }
-];
-
-const WORKFLOW_STEPS = [
-  {
-    stepNumber: "01",
-    title: "Explore Upcoming Events",
-    description:
-      "Browse concerts, conferences, and workshops with clear dates, venues, and capacity details."
-  },
-  {
-    stepNumber: "02",
-    title: "Select Your Tickets",
-    description:
-      "Choose ticket quantities cleanly with transparent pricing and real-time seat checks."
-  },
-  {
-    stepNumber: "03",
-    title: "Manage Your Passes",
-    description:
-      "Review confirmed bookings in one place and adjust reservations when plans change."
-  }
-];
+import { useState } from 'react'
+import heroImg from './assets/hero.png'
+import reactLogo from './assets/react.svg'
+import viteLogo from './assets/vite.svg'
+import './App.css'
 
 function App() {
+  const [count, setCount] = useState(0)
+
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 antialiased">
-      <Navbar />
-
-      <main className="flex-1">
-        <HeroSection />
-
-        <section
-          id="features"
-          className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8"
+    <>
+      <section id="center">
+        <div className="hero">
+          <img src={heroImg} className="base" width="170" height="179" alt="" />
+          <img src={reactLogo} className="framework" alt="React logo" />
+          <img src={viteLogo} className="vite" alt="Vite logo" />
+        </div>
+        <div>
+          <h1>Get started</h1>
+          <p>
+            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+          </p>
+        </div>
+        <button
+          type="button"
+          className="counter"
+          onClick={() => setCount((count) => count + 1)}
         >
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
-              Core Capabilities
-            </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Designed for clarity from discovery to check-in
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
-              A modular React foundation ready to connect with backend event
-              and booking services in upcoming phases.
-            </p>
-          </div>
+          Count is {count}
+        </button>
+      </section>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {PLATFORM_FEATURES.map((feature) => (
-              <FeatureCard
-                key={feature.title}
-                badge={feature.badge}
-                title={feature.title}
-                description={feature.description}
-              />
-            ))}
-          </div>
-        </section>
+      <div className="ticks"></div>
 
-        <section
-          id="workflow"
-          className="border-t border-slate-800/80 bg-slate-900/20"
-        >
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
-                How It Works
-              </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Three simple steps for every attendee
-              </h2>
-            </div>
+      <section id="next-steps">
+        <div id="docs">
+          <svg className="icon" role="presentation" aria-hidden="true">
+            <use href="/icons.svg#documentation-icon"></use>
+          </svg>
+          <h2>Documentation</h2>
+          <p>Your questions, answered</p>
+          <ul>
+            <li>
+              <a href="https://vite.dev/" target="_blank">
+                <img className="logo" src={viteLogo} alt="" />
+                Explore Vite
+              </a>
+            </li>
+            <li>
+              <a href="https://react.dev/" target="_blank">
+                <img className="button-icon" src={reactLogo} alt="" />
+                Learn more
+              </a>
+            </li>
+          </ul>
+        </div>
+        <div id="social">
+          <svg className="icon" role="presentation" aria-hidden="true">
+            <use href="/icons.svg#social-icon"></use>
+          </svg>
+          <h2>Connect with us</h2>
+          <p>Join the Vite community</p>
+          <ul>
+            <li>
+              <a href="https://github.com/vitejs/vite" target="_blank">
+                <svg
+                  className="button-icon"
+                  role="presentation"
+                  aria-hidden="true"
+                >
+                  <use href="/icons.svg#github-icon"></use>
+                </svg>
+                GitHub
+              </a>
+            </li>
+            <li>
+              <a href="https://chat.vite.dev/" target="_blank">
+                <svg
+                  className="button-icon"
+                  role="presentation"
+                  aria-hidden="true"
+                >
+                  <use href="/icons.svg#discord-icon"></use>
+                </svg>
+                Discord
+              </a>
+            </li>
+            <li>
+              <a href="https://x.com/vite_js" target="_blank">
+                <svg
+                  className="button-icon"
+                  role="presentation"
+                  aria-hidden="true"
+                >
+                  <use href="/icons.svg#x-icon"></use>
+                </svg>
+                X.com
+              </a>
+            </li>
+            <li>
+              <a href="https://bsky.app/profile/vite.dev" target="_blank">
+                <svg
+                  className="button-icon"
+                  role="presentation"
+                  aria-hidden="true"
+                >
+                  <use href="/icons.svg#bluesky-icon"></use>
+                </svg>
+                Bluesky
+              </a>
+            </li>
+          </ul>
+        </div>
+      </section>
 
-            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-              {WORKFLOW_STEPS.map((step) => (
-                <StepItem
-                  key={step.stepNumber}
-                  stepNumber={step.stepNumber}
-                  title={step.title}
-                  description={step.description}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <Footer />
-    </div>
-  );
+      <div className="ticks"></div>
+      <section id="spacer"></section>
+    </>
+  )
 }
 
-export default App;
+export default App

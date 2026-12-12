@@ -1,5 +1,45 @@
 @import "tailwindcss";
 
-html {
-  scroll-behavior: smooth;
+:root {
+  --background: #F0F3F9;
+  --surface: #FFFFFF;
+  --navigation: #F5F5F5;
+
+  --primary: #E84D68;
+  --primary-hover: #D93D59;
+
+  --text-primary: #333333;
+  --text-secondary: #666666;
+
+  --border: #DDDDDD;
+  --premiere: #2C314A;
+  --success: #159447;
+
+  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text-primary);
+  background: var(--background);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--background);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
 }
