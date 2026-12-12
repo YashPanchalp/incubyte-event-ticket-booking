@@ -3,7 +3,13 @@ import express from "express";
 import authenticate from "../middleware/authMiddleware.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
 import validate from "../middleware/validate.js";
+import {
+    book
+} from "../controllers/bookingController.js";
 
+import {
+    createBookingSchema
+} from "../validators/bookingValidator.js";
 import {
     createEventSchema,
     updateEventSchema,
@@ -61,6 +67,12 @@ router.delete(
     authorizeRoles("ADMIN"),
     validate(eventIdParamSchema, "params"),
     remove
+);
+
+router.post(
+    "/:id/book",
+    validate(createBookingSchema),
+    book
 );
 
 export default router;

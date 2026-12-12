@@ -9,11 +9,19 @@ const assertValidObjectId = (id, label) => {
     }
 };
 
+const extractUserId = (requester) => {
+    const id = requester && typeof requester === "object" && requester._id
+        ? requester._id
+        : requester;
+
+    return id ? id.toString() : "";
+};
+
 const assertBookingAccess = (booking, requester) => {
     const ownerId = booking.user.toString();
-    const requesterId = requester._id.toString();
+    const requesterId = extractUserId(requester);
 
-    if (ownerId !== requesterId && requester.role !== "ADMIN") {
+    if (ownerId !== requesterId && requester?.role !== "ADMIN") {
         throw createHttpError(403, "You do not have permission to access this booking");
     }
 };
@@ -116,7 +124,7 @@ const getUserBookings = async (userId, { page = 1, limit = 10, status } = {}) =>
     const [bookings, total] = await Promise.all([
         Booking.find(filter)
             .populate("event", "eventCode name venue category dateTime ticketPrice")
-            .sort({ bookedAt: -1 })
+            .sort({ bookedAt: -1, createdAt: -1 })
             .skip(pagination.skip)
             .limit(pagination.limit)
             .lean(),
@@ -133,6 +141,8 @@ const getUserBookings = async (userId, { page = 1, limit = 10, status } = {}) =>
         }
     };
 };
+
+const getMyBookings = (userId, options) => getUserBookings(userId, options);
 
 const getBookingById = async (bookingId, requester) => {
     assertValidObjectId(bookingId, "booking");
@@ -152,6 +162,7 @@ const getBookingById = async (bookingId, requester) => {
 
 const cancelBooking = async (bookingId, requester) => {
     assertValidObjectId(bookingId, "booking");
+    const requesterId = extractUserId(requester);
 
     return runInTransaction(async (session) => {
         const booking = await Booking.findById(bookingId).session(session);
@@ -160,7 +171,9 @@ const cancelBooking = async (bookingId, requester) => {
             throw createHttpError(404, "Booking not found");
         }
 
-        assertBookingAccess(booking, requester);
+        if (booking.user.toString() !== requesterId) {
+            throw createHttpError(403, "You cannot cancel another user's booking");
+        }
 
         if (booking.status === "cancelled") {
             throw createHttpError(409, "Booking is already cancelled");
@@ -176,8 +189,9 @@ const cancelBooking = async (bookingId, requester) => {
             throw createHttpError(400, "Cannot cancel booking for a past event");
         }
 
+        // Conditional atomic update ensures a booking can transition confirmed -> cancelled once.
         const cancelledBooking = await Booking.findOneAndUpdate(
-            { _id: bookingId, status: "confirmed" },
+            { _id: bookingId, user: requesterId, status: "confirmed" },
             { status: "cancelled", cancelledAt: new Date() },
             { returnDocument: "after", session }
         );
@@ -200,6 +214,7 @@ export {
     bookTickets,
     createBooking,
     getUserBookings,
+    getMyBookings,
     getBookingById,
     cancelBooking
 };

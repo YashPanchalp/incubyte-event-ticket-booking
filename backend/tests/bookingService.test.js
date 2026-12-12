@@ -249,23 +249,35 @@ describe("Booking Service", () => {
     });
 
     describe("getUserBookings", () => {
-        it("should return paginated bookings sorted newest first", async () => {
-            const bookings = [{ _id: bookingId, tickets: 2 }];
+        it("should return confirmed and cancelled bookings newest first and ignore client userId", async () => {
+            const bookings = [
+                { _id: bookingId, tickets: 2, status: "cancelled" },
+                { _id: "507f1f77bcf86cd799439014", tickets: 1, status: "confirmed" }
+            ];
             const leanMock = vi.fn().mockResolvedValue(bookings);
             const limitMock = vi.fn().mockReturnValue({ lean: leanMock });
             const skipMock = vi.fn().mockReturnValue({ limit: limitMock });
             const sortMock = vi.fn().mockReturnValue({ skip: skipMock });
             const populateMock = vi.fn().mockReturnValue({ sort: sortMock });
             const findSpy = vi.spyOn(Booking, "find").mockReturnValue({ populate: populateMock });
-            vi.spyOn(Booking, "countDocuments").mockResolvedValue(1);
+            vi.spyOn(Booking, "countDocuments").mockResolvedValue(2);
 
-            const result = await getUserBookings(userId, { page: 1, limit: 10, status: "confirmed" });
+            const result = await getUserBookings(userId, {
+                page: 1,
+                limit: 10,
+                userId: otherUserId,
+                user: otherUserId
+            });
 
-            expect(findSpy).toHaveBeenCalledWith({ user: userId, status: "confirmed" });
-            expect(sortMock).toHaveBeenCalledWith({ bookedAt: -1 });
+            expect(findSpy).toHaveBeenCalledWith({ user: userId });
+            expect(populateMock).toHaveBeenCalledWith(
+                "event",
+                "eventCode name venue category dateTime ticketPrice"
+            );
+            expect(sortMock).toHaveBeenCalledWith({ bookedAt: -1, createdAt: -1 });
             expect(result).toEqual({
                 bookings,
-                pagination: { total: 1, page: 1, limit: 10, totalPages: 1 }
+                pagination: { total: 2, page: 1, limit: 10, totalPages: 1 }
             });
         });
     });
@@ -290,6 +302,25 @@ describe("Booking Service", () => {
     });
 
     describe("cancelBooking", () => {
+        it("should reject invalid bookingId with 400 and missing booking with 404", async () => {
+            const sessionSpy = vi.spyOn(mongoose, "startSession");
+
+            await expect(
+                cancelBooking("bad-id", userId)
+            ).rejects.toMatchObject({ statusCode: 400 });
+            expect(sessionSpy).not.toHaveBeenCalled();
+
+            const mockSession = buildMockSession();
+            sessionSpy.mockResolvedValue(mockSession);
+            vi.spyOn(Booking, "findById").mockReturnValue({
+                session: vi.fn().mockResolvedValue(null)
+            });
+
+            await expect(
+                cancelBooking(bookingId, userId)
+            ).rejects.toMatchObject({ statusCode: 404, message: "Booking not found" });
+        });
+
         it("should reject cancellation of another user's booking with 403", async () => {
             const mockSession = buildMockSession();
             vi.spyOn(mongoose, "startSession").mockResolvedValue(mockSession);
@@ -302,7 +333,7 @@ describe("Booking Service", () => {
             });
 
             await expect(
-                cancelBooking(bookingId, { _id: userId, role: "USER" })
+                cancelBooking(bookingId, { _id: userId, role: "ADMIN" })
             ).rejects.toMatchObject({
                 statusCode: 403
             });
@@ -387,7 +418,7 @@ describe("Booking Service", () => {
             const result = await cancelBooking(bookingId, { _id: userId, role: "USER" });
 
             expect(bookingUpdateSpy).toHaveBeenCalledWith(
-                { _id: bookingId, status: "confirmed" },
+                { _id: bookingId, user: userId, status: "confirmed" },
                 { status: "cancelled", cancelledAt: expect.any(Date) },
                 { returnDocument: "after", session: mockSession }
             );
@@ -397,6 +428,38 @@ describe("Booking Service", () => {
                 { session: mockSession }
             );
             expect(result).toEqual(cancelledDoc);
+        });
+
+        it("should not restore seats if atomic status update matches no confirmed booking", async () => {
+            const mockSession = buildMockSession();
+            vi.spyOn(mongoose, "startSession").mockResolvedValue(mockSession);
+            vi.spyOn(Booking, "findById").mockReturnValue({
+                session: vi.fn().mockResolvedValue({
+                    _id: bookingId,
+                    user: userId,
+                    event: eventId,
+                    tickets: 3,
+                    status: "confirmed"
+                })
+            });
+            vi.spyOn(Event, "findById").mockReturnValue({
+                session: vi.fn().mockResolvedValue({
+                    _id: eventId,
+                    dateTime: new Date(Date.now() + 86_400_000)
+                })
+            });
+            vi.spyOn(Booking, "findOneAndUpdate").mockResolvedValue(null);
+            const eventUpdateSpy = vi.spyOn(Event, "findByIdAndUpdate");
+
+            await expect(
+                cancelBooking(bookingId, userId)
+            ).rejects.toMatchObject({
+                statusCode: 409,
+                message: "Booking is already cancelled"
+            });
+
+            expect(eventUpdateSpy).not.toHaveBeenCalled();
+            expect(mockSession.endSession).toHaveBeenCalledTimes(1);
         });
     });
 });

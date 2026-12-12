@@ -303,12 +303,14 @@ describe("Booking & Cancellation API (Phase 5)", () => {
             expect(otherRes.status).toBe(201);
 
             const historyRes = await request(app)
-                .get("/api/bookings/me")
+                .get(`/api/bookings/me?userId=${userTwo._id}`)
                 .set("Authorization", `Bearer ${userOneToken}`);
 
             expect(historyRes.status).toBe(200);
             expect(historyRes.body.success).toBe(true);
             expect(historyRes.body.data.length).toBe(2);
+            expect(historyRes.body.data[0]._id).toBe(secondRes.body.data._id);
+            expect(historyRes.body.data[1]._id).toBe(firstRes.body.data._id);
 
             const returnedIds = historyRes.body.data.map((b) => b._id);
             expect(returnedIds).not.toContain(otherRes.body.data._id);
@@ -505,6 +507,34 @@ describe("Booking & Cancellation API (Phase 5)", () => {
             expect(dbBookings.length).toBe(2);
             const totalBookedSeats = dbBookings.reduce((sum, b) => sum + b.tickets, 0);
             expect(totalBookedSeats).toBe(4);
+        });
+
+        it("should prevent duplicate seat restoration under concurrent cancellation requests", async () => {
+            const event = await createTestEvent("RACE-CANCEL", {
+                ticketPrice: 500,
+                seatsAvailable: 10
+            });
+
+            const bookRes = await request(app)
+                .post(`/api/events/${event._id}/book`)
+                .set("Authorization", `Bearer ${userOneToken}`)
+                .send({ tickets: 4 });
+            expect(bookRes.status).toBe(201);
+
+            const cancelResponses = await Promise.all([
+                request(app)
+                    .post(`/api/bookings/${bookRes.body.data._id}/cancel`)
+                    .set("Authorization", `Bearer ${userOneToken}`),
+                request(app)
+                    .post(`/api/bookings/${bookRes.body.data._id}/cancel`)
+                    .set("Authorization", `Bearer ${userOneToken}`)
+            ]);
+
+            const statuses = cancelResponses.map((r) => r.status).sort();
+            expect(statuses).toEqual([200, 409]);
+
+            const finalEvent = await Event.findById(event._id);
+            expect(finalEvent.seatsAvailable).toBe(10);
         });
     });
 });
