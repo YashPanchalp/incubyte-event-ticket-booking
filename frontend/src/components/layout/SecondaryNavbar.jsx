@@ -1,76 +1,57 @@
-const EVENT_CATEGORIES = [
-  { id: "all", label: "All Events" },
-  { id: "concert", label: "Concerts" },
-  { id: "conference", label: "Conferences" },
-  { id: "sports", label: "Sports" },
-  { id: "theatre", label: "Theatre" }
-];
+import { Link, useLocation } from "react-router-dom";
+import { SECONDARY_NAV_LEFT, SECONDARY_NAV_RIGHT } from "../../utils/navigation.js";
 
-function SecondaryNavbar({
-  activeCategory = "all",
-  onCategoryChange,
-  user = null,
-  activeView = "events",
-  onSelectView
-}) {
+function SecondaryNavbar() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const currentCategory = params.get("category") || "all";
+
   return (
     <nav
-      aria-label="Event categories and quick navigation"
+      aria-label="Secondary navigation"
       className="border-b border-[var(--border)] bg-[var(--navigation)]"
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-          {EVENT_CATEGORIES.map((category) => {
-            const isActive = activeCategory === category.id && activeView === "events";
+      <div className="app-container flex h-10 items-center justify-between gap-4 overflow-x-auto">
+        <div className="flex items-center gap-4 whitespace-nowrap md:gap-5">
+          {SECONDARY_NAV_LEFT.map((item) => {
+            const isSearchRoute = location.pathname === "/search";
+            const isActive =
+              isSearchRoute && currentCategory === item.category;
 
             return (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => {
-                  onSelectView?.("events");
-                  onCategoryChange?.(category.id);
-                }}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition sm:text-sm ${
+              <Link
+                key={item.label}
+                to={item.to}
+                className={`text-[13px] transition md:text-sm ${
                   isActive
-                    ? "bg-[var(--surface)] font-semibold text-[var(--primary)] shadow-xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "font-semibold text-[var(--primary)]"
+                    : "font-normal text-[var(--text-primary)] hover:text-[var(--primary)]"
                 }`}
               >
-                {category.label}
-              </button>
+                {item.label}
+              </Link>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-medium sm:text-sm">
-          {user ? (
-            <button
-              type="button"
-              onClick={() => onSelectView?.("bookings")}
-              className={`rounded-md px-2.5 py-1 transition ${
-                activeView === "bookings"
-                  ? "bg-[var(--surface)] font-semibold text-[var(--primary)] shadow-xs"
-                  : "text-[var(--text-primary)] hover:text-[var(--primary)]"
-              }`}
-            >
-              My Bookings
-            </button>
-          ) : null}
+        <div className="hidden items-center gap-4 whitespace-nowrap md:flex lg:gap-6">
+          {SECONDARY_NAV_RIGHT.map((item) => {
+            const isActive = location.pathname === item.to;
 
-          {user?.role === "ADMIN" ? (
-            <button
-              type="button"
-              onClick={() => onSelectView?.("admin")}
-              className={`rounded-md px-2.5 py-1 transition ${
-                activeView === "admin"
-                  ? "bg-[var(--surface)] font-semibold text-[var(--primary)] shadow-xs"
-                  : "text-[var(--text-primary)] hover:text-[var(--primary)]"
-              }`}
-            >
-              Admin Console
-            </button>
-          ) : null}
+            return (
+              <Link
+                key={item.label}
+                to={item.to}
+                className={`text-xs transition ${
+                  isActive
+                    ? "font-semibold text-[var(--primary)]"
+                    : "font-normal text-[var(--text-primary)] hover:text-[var(--primary)]"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
       </div>
     </nav>
