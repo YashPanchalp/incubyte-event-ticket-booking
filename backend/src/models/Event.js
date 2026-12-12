@@ -59,6 +59,16 @@ const eventSchema = new mongoose.Schema(
     }
 );
 
+eventSchema.index(
+    { eventCode: 1 },
+    { unique: true }
+);
+
+eventSchema.index({
+    dateTime: 1,
+    category: 1
+});
+
 const Event = mongoose.model("Event", eventSchema);
 
 export default Event;
