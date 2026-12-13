@@ -625,7 +625,7 @@ StagePass is deployed across **Vercel (Frontend)**, **Render (Backend)**, and **
 # My AI Usage
 
 ### 1. Tools Used
-- **Antigravity AI Agent / Coding Assistant & GitHub Copilot / ChatGPT:** Used as interactive pair-programming, architecture planning, TDD scaffolding, security auditing, and debugging partners across development phases.
+- **Antigravity IDE - Coding Assistant & ChatGPT and Cluade for initital designn:** Used as interactive pair-programming, architecture planning, TDD scaffolding, security auditing, and debugging partners across development phases.
 
 ### 2. How AI Was Used
 - **Understanding Assessment Requirements:** Breaking down Incubyte TDD kata constraints, required REST contracts, concurrency rules, and visual reference requirements into incremental milestones.
